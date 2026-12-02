@@ -1,5 +1,6 @@
 package com.stressdetector.mobile.domain.reminder
 
+import androidx.lifecycle.viewModelScope
 import com.stressdetector.mobile.data.db.ConsentDao
 import com.stressdetector.mobile.data.reminder.ReminderRecordStatus
 import com.stressdetector.mobile.domain.engine.FollowUpReminderKind
@@ -8,6 +9,7 @@ import com.stressdetector.mobile.ui.viewmodels.AiReminderViewModel
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,35 +89,39 @@ class AiReminderFollowUpCoordinatorTest {
     }
 
     @Test
-    fun `viewmodel schedule validates delay rejects failure without false success and cancels cleanly`() = runTest {
+    fun `viewmodel schedule validates delay rejects failure without false success and cancels cleanly`() = runTest(dispatcher) {
         val repo = InMemoryReminderRepository()
         val scheduler = RecordingReminderScheduler()
         val coordinator = createCoordinator(repo, scheduler)
         val secretStore = mock(AiReminderSecretStore::class.java)
         `when`(secretStore.displayName).thenReturn(MutableStateFlow("Klien A"))
         val vm = AiReminderViewModel(coordinator, secretStore, initialNotificationPermissionGranted = true)
-        advanceUntilIdle()
+        try {
+            advanceUntilIdle()
 
-        vm.scheduleFollowUpReminder(FollowUpReminderKind.CHECK_IN, delayHours = 0L, note = "Invalid")
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.actionError?.contains("1 sampai 48 jam") == true)
-        assertNull(vm.uiState.value.actionFeedback)
+            vm.scheduleFollowUpReminder(FollowUpReminderKind.CHECK_IN, delayHours = 0L, note = "Invalid")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.actionError?.contains("1 sampai 48 jam") == true)
+            assertNull(vm.uiState.value.actionFeedback)
 
-        vm.scheduleFollowUpReminder(FollowUpReminderKind.CHECK_IN, delayHours = 12L, note = "Refleksi sore")
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.actionFeedback?.contains("Check-in Refleksi") == true)
-        assertNull(vm.uiState.value.actionError)
+            vm.scheduleFollowUpReminder(FollowUpReminderKind.CHECK_IN, delayHours = 12L, note = "Refleksi sore")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.actionFeedback?.contains("Check-in Refleksi") == true)
+            assertNull(vm.uiState.value.actionError)
 
-        repo.failInsert = true
-        vm.scheduleFollowUpReminder(FollowUpReminderKind.PROGRESS_REVIEW, delayHours = 24L, note = "Gagal")
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.actionError?.contains("Gagal menyimpan") == true)
-        assertNull(vm.uiState.value.actionFeedback)
+            repo.failInsert = true
+            vm.scheduleFollowUpReminder(FollowUpReminderKind.PROGRESS_REVIEW, delayHours = 24L, note = "Gagal")
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.actionError?.contains("Gagal menyimpan") == true)
+            assertNull(vm.uiState.value.actionFeedback)
 
-        repo.failInsert = false
-        vm.cancelPendingReminders()
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.actionFeedback?.contains("dibatalkan") == true)
+            repo.failInsert = false
+            vm.cancelPendingReminders()
+            advanceUntilIdle()
+            assertTrue(vm.uiState.value.actionFeedback?.contains("dibatalkan") == true)
+        } finally {
+            vm.viewModelScope.cancel()
+        }
     }
 
     private suspend fun waitUntilState(
