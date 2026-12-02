@@ -45,6 +45,11 @@ internal fun TechnicalDetailsSheet(state: HomeUiState, onDismiss: () -> Unit) {
                 text = "Detail teknis",
                 style = MaterialTheme.typography.titleLarge
             )
+            Text(
+                text = evidenceScopeLabel(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             val liveSession = state.status == HomeSessionStatus.RECORDING || state.status == HomeSessionStatus.FINALIZING
             if (liveSession || state.greenSamples > 0 || state.irSamples > 0) {
                 MetricRow("Sampel diterima", "Green ${state.greenSamples} · IR ${state.irSamples}")
@@ -78,7 +83,7 @@ internal fun TechnicalDetailsSheet(state: HomeUiState, onDismiss: () -> Unit) {
 
 @Composable
 private fun MotionEvidenceRow(channel: String, annotations: List<MotionAnnotation>) {
-    MetricRow("MADC $channel", motionEvidenceLabel(annotations))
+    MetricRow("Deteksi gerak $channel", motionEvidenceLabel(annotations))
 }
 
 internal fun motionEvidenceLabel(annotations: List<MotionAnnotation>): String {
@@ -135,7 +140,7 @@ private fun TechnicalPredictionDetails(label: String, state: HomePredictionUiSta
                 style = MaterialTheme.typography.bodySmall
             )
             is PredictionAvailability.Rejected -> Text(
-                "Sinyal tidak cukup untuk kanal ${state.channelLabel}.",
+                "Sinyal belum cukup untuk kanal ${state.channelLabel}.",
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -164,9 +169,9 @@ private fun TechnicalPredictionDetails(label: String, state: HomePredictionUiSta
 @Composable
 private fun TechnicalChannelDetails(label: String, state: HomePredictionUiState) {
     val reason = when (val availability = state.availability) {
-        is PredictionAvailability.Rejected -> "rejected: ${availability.reason}"
-        is PredictionAvailability.Unavailable -> "unavailable: ${availability.reason}"
-        is PredictionAvailability.InferenceError -> "inference error: ${availability.reason}"
+        is PredictionAvailability.Rejected -> humanizeSignalReason(availability.reason)
+        is PredictionAvailability.Unavailable -> "Model tidak tersedia (${humanizeSignalReason(availability.reason)})"
+        is PredictionAvailability.InferenceError -> "Analisis gagal (${humanizeSignalReason(availability.reason)})"
         is PredictionAvailability.WarmingUp,
         is PredictionAvailability.Ready -> null
     }
@@ -179,7 +184,7 @@ private fun TechnicalChannelDetails(label: String, state: HomePredictionUiState)
     }
     state.coreDiagnostics?.let { diagnostics ->
         Text(
-            text = "$label core",
+            text = "Ringkasan inti $label",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -191,25 +196,37 @@ private fun TechnicalChannelDetails(label: String, state: HomePredictionUiState)
 private fun CoreCoverageDetails(diagnostics: CoreCoverageDiagnostics) {
     val observedBounds = diagnostics.observedStartMillis?.let { start ->
         diagnostics.observedEndMillis?.let { end -> "$start–$end ms" }
-    } ?: "tidak ada sampel inti"
-    MetricRow("Core evidence", "$observedBounds · ${diagnostics.observedCoverageMillis} ms")
+    } ?: "Sinyal belum tersedia"
+    MetricRow("Cakupan inti", "$observedBounds · ${diagnostics.observedCoverageMillis} ms")
     MetricRow(
-        "Cadence aktual",
-        diagnostics.actualCadenceHz?.let { "${"%.1f".format(it)} Hz" } ?: "tidak tersedia"
+        "Laju sampel aktual",
+        diagnostics.actualCadenceHz?.let { "${"%.1f".format(it)} Hz" } ?: "Belum tersedia"
     )
     MetricRow("Jeda PPG", "maks ${diagnostics.largestGapMillis} ms")
     MetricRow("Batch hilang", diagnostics.transportMissingSequenceCount.toString())
     diagnostics.rawMinimum?.let { minimum ->
         diagnostics.rawMaximum?.let { maximum ->
-            MetricRow("Raw range preview", "$minimum – $maximum")
+            MetricRow("Rentang mentah", "$minimum – $maximum")
         }
     }
     if (diagnostics.rejectionReasons.isNotEmpty()) {
         Text(
-            "Alasan core: ${diagnostics.rejectionReasons.joinToString()}",
+            "Catatan inti: ${diagnostics.rejectionReasons.joinToString(", ", transform = ::humanizeSignalReason)}",
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.labelSmall
         )
+    }
+}
+
+private fun humanizeSignalReason(raw: String): String {
+    val lower = raw.lowercase()
+    return when {
+        "core_no_samples" in lower -> "Sinyal belum tersedia"
+        "core_coverage_short" in lower || "core_coverage_insufficient" in lower -> "Data belum cukup"
+        "ppg_true_gap" in lower -> "Terdeteksi jeda sinyal PPG"
+        "insufficient_valid_core_windows" in lower -> "Window kualitas valid belum cukup"
+        "quality" in lower -> "Kualitas sinyal belum memenuhi batas"
+        else -> raw
     }
 }
 
@@ -235,7 +252,7 @@ internal val HomeSessionStatus.displayName: String
         HomeSessionStatus.RECORDING -> "Merekam"
         HomeSessionStatus.FINALIZING -> "Menyelesaikan"
         HomeSessionStatus.RESULT_READY -> "Hasil tersedia"
-        HomeSessionStatus.INSUFFICIENT_SIGNAL -> "Sinyal tidak cukup"
+        HomeSessionStatus.INSUFFICIENT_SIGNAL -> "Sinyal belum cukup"
         HomeSessionStatus.ERROR -> "Kesalahan"
     }
 
@@ -245,6 +262,8 @@ internal fun formatSessionElapsed(elapsedMillis: Long): String {
 }
 
 internal fun userFacingError(error: String, state: HomeUiState): String = when {
+    error == "INITIAL_PPG_DATA_TIMEOUT" ->
+        "Sinyal belum diterima dari Watch dalam 20 detik. Pastikan Watch terpasang rapat dan aplikasi Watch terbuka, lalu coba lagi."
     error.contains("not reachable", ignoreCase = true) ||
         error.contains("No Galaxy Watch", ignoreCase = true) -> state.connectionGuidance
     error.contains("manifest", ignoreCase = true) ||

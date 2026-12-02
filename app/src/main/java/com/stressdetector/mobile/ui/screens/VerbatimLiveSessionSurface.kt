@@ -27,7 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,6 +64,7 @@ import com.stressdetector.mobile.domain.engine.AcousticAnalysisSnapshot
 import com.stressdetector.mobile.domain.engine.BpmSource
 import com.stressdetector.mobile.domain.engine.LiveBiosignalSnapshot
 import com.stressdetector.mobile.domain.engine.LiveBpmChannelSnapshot
+import com.stressdetector.mobile.domain.engine.LivePitchObservation
 import com.stressdetector.mobile.domain.engine.LiveTemperatureSnapshot
 import com.stressdetector.mobile.domain.engine.PrvMetrics
 import com.stressdetector.mobile.domain.engine.SessionMarkerType
@@ -129,12 +132,54 @@ internal fun VerbatimLiveStatusHeader(uiState: UnifiedSessionUiState, sessionTit
         }
         if (uiState.speechProcessingState.isDraining || uiState.speechProcessingState.backlogFrames > 0) {
             Text(
-                "Transkripsi diproses · ${uiState.speechProcessingState.backlogFrames} frame antrean",
+                "Memproses transkrip…",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
+}
+
+internal data class VerbatimLivePitchDisplay(val displayedHz: Double?, val statusText: String)
+
+private const val PITCH_HOLD_MILLIS = 8_000L
+
+internal fun resolveLivePitchDisplay(
+    observations: List<LivePitchObservation>,
+    isPaused: Boolean,
+    baselineHz: Double?
+): VerbatimLivePitchDisplay {
+    if (isPaused) {
+        return VerbatimLivePitchDisplay(displayedHz = null, statusText = "Dijeda")
+    }
+    val latestObs = observations.lastOrNull()
+    val latestVoiced = observations.lastOrNull { it.frequencyHz != null }
+    val baselineText = baselineHz?.let { "Baseline ${it.roundToInt()} Hz" }
+    val activeHz = latestObs?.frequencyHz
+    if (activeHz != null) {
+        return VerbatimLivePitchDisplay(
+            displayedHz = activeHz,
+            statusText = baselineText ?: "F0 aktif"
+        )
+    }
+    if (latestVoiced?.frequencyHz != null && latestObs != null) {
+        val ageMs = (latestObs.endOffsetMs - latestVoiced.endOffsetMs).coerceAtLeast(0L)
+        return if (ageMs <= PITCH_HOLD_MILLIS) {
+            VerbatimLivePitchDisplay(
+                displayedHz = latestVoiced.frequencyHz,
+                statusText = baselineText ?: "Terakhir ${verbatimAudioTime(latestVoiced.endOffsetMs)}"
+            )
+        } else {
+            VerbatimLivePitchDisplay(
+                displayedHz = null,
+                statusText = "Hening · terakhir ${latestVoiced.frequencyHz.roundToInt()} Hz"
+            )
+        }
+    }
+    return VerbatimLivePitchDisplay(
+        displayedHz = null,
+        statusText = "Menunggu suara"
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -144,7 +189,6 @@ internal fun VerbatimLiveAcousticSummaryCard(uiState: UnifiedSessionUiState, mod
     val latestAcoustic = uiState.acousticAnalysis
     val pitchViewport = remember(uiState.livePitch) { verbatimSignalViewport(uiState.livePitch, isArchive = false) }
     val observations = pitchViewport?.observations.orEmpty()
-    val latestObs = observations.lastOrNull()
     val latestVoiced = observations.lastOrNull { it.frequencyHz != null }
     val liveWaveform = latestAcoustic?.waveform?.takeIf { it.size > 1 }
         ?: observations.lastOrNull { it.waveform.size > 1 }?.waveform.orEmpty()
@@ -161,7 +205,10 @@ internal fun VerbatimLiveAcousticSummaryCard(uiState: UnifiedSessionUiState, mod
     val baselineHz = remember(attributedSpeakerId, uiState.transcriptSegments) {
         computeSpeakerBaselineHz(attributedSpeakerId, uiState.transcriptSegments)
     }
-    val currentHz = if (uiState.isPaused || latestObs?.frequencyHz == null) null else latestObs.frequencyHz
+    val pitchDisplay = remember(observations, uiState.isPaused, baselineHz) {
+        resolveLivePitchDisplay(observations, uiState.isPaused, baselineHz)
+    }
+    val currentHz = pitchDisplay.displayedHz
     val deltaHz = if (currentHz != null && baselineHz != null) currentHz - baselineHz else null
     val latestProsody = remember(uiState.transcriptSegments) {
         uiState.transcriptSegments.lastOrNull { it.isFinal && it.prosody?.isAvailable == true }?.prosody
@@ -173,7 +220,7 @@ internal fun VerbatimLiveAcousticSummaryCard(uiState: UnifiedSessionUiState, mod
         latestAcoustic?.markerType == SessionMarkerType.LOW_AUDIO_QUALITY -> "Kualitas rendah"
         latestAcoustic?.isSilence == true -> "Audio hening"
         latestAcoustic != null -> "Mikrofon aktif"
-        else -> "Menunggu PCM"
+        else -> "Menunggu audio"
     }
     val micStateColor = when {
         uiState.isPaused -> clinical.marker
@@ -210,18 +257,6 @@ internal fun VerbatimLiveAcousticSummaryCard(uiState: UnifiedSessionUiState, mod
                 waveColor = clinical.physiological,
                 gridColor = clinical.borderSubtle
             )
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Amplitudo aktual", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                val rmsLabel = latestAcoustic?.rmsDb?.takeIf { it.isFinite() }?.let {
-                    String.format(Locale.US, "RMS %.1f dBFS", it)
-                } ?: "RMS —"
-                Text(
-                    rmsLabel,
-                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
 
             Divider(color = clinical.borderSubtle)
 
@@ -268,10 +303,8 @@ internal fun VerbatimLiveAcousticSummaryCard(uiState: UnifiedSessionUiState, mod
                         modifier = Modifier.padding(bottom = 4.dp)
                     )
                 }
-                val baselineLabel = baselineHz?.let { "Baseline ${it.roundToInt()} Hz" }
-                    ?: if (uiState.isPaused) "Dijeda" else "Mengumpulkan baseline"
                 Text(
-                    baselineLabel,
+                    pitchDisplay.statusText,
                     style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = 6.dp)
@@ -496,11 +529,13 @@ private fun AcousticDetailsBlock(acoustic: AcousticAnalysisSnapshot?, prosody: V
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
     ) {
         if (acoustic != null) {
+            val currentRms = acoustic.rmsDb.takeIf { it.isFinite() }?.let { String.format(Locale.US, "RMS %.1f dBFS", it) } ?: "RMS —"
             val q = (acoustic.qualityScore * BPM_PERCENT_SCALE).roundToInt()
             val baselineRms = acoustic.baselineRmsDb?.let { String.format(Locale.US, "%.1f dBFS", it) } ?: "—"
             val devDb = acoustic.baselineDeviationDb?.let { String.format(Locale.US, "%+.1f dB", it) } ?: "—"
             Text(
-                "Kualitas $q% · Baseline RMS $baselineRms ($devDb) · ZCR ${"%.3f".format(Locale.US, acoustic.zeroCrossingRate)} · " +
+                "$currentRms · Kualitas $q% · Baseline RMS $baselineRms ($devDb) · " +
+                    "ZCR ${"%.3f".format(Locale.US, acoustic.zeroCrossingRate)} · " +
                     "Clipping ${(acoustic.clippingRatio * BPM_PERCENT_SCALE).roundToInt()}%",
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -529,13 +564,31 @@ private fun AcousticDetailsBlock(acoustic: AcousticAnalysisSnapshot?, prosody: V
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun VerbatimLiveHeartRateCard(snapshot: LiveBiosignalSnapshot, modifier: Modifier = Modifier) {
-    PhysiologicalMonitoringPanel(snapshot = snapshot, modifier = modifier)
+internal fun VerbatimLiveHeartRateCard(
+    snapshot: LiveBiosignalSnapshot,
+    modifier: Modifier = Modifier,
+    isReconnectingWatch: Boolean = false,
+    onReconnectWatch: (() -> Unit)? = null,
+    onOpenPrvAnalysis: (() -> Unit)? = null
+) {
+    PhysiologicalMonitoringPanel(
+        snapshot = snapshot,
+        modifier = modifier,
+        isReconnectingWatch = isReconnectingWatch,
+        onReconnectWatch = onReconnectWatch,
+        onOpenPrvAnalysis = onOpenPrvAnalysis
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PhysiologicalMonitoringPanel(snapshot: LiveBiosignalSnapshot, modifier: Modifier = Modifier) {
+internal fun PhysiologicalMonitoringPanel(
+    snapshot: LiveBiosignalSnapshot,
+    modifier: Modifier = Modifier,
+    isReconnectingWatch: Boolean = false,
+    onReconnectWatch: (() -> Unit)? = null,
+    onOpenPrvAnalysis: (() -> Unit)? = null
+) {
     val clinical = MaterialTheme.clinicalColors
     val monitor = snapshot.monitor
     val temp = snapshot.liveTemperature
@@ -607,11 +660,33 @@ internal fun PhysiologicalMonitoringPanel(snapshot: LiveBiosignalSnapshot, modif
             }
 
             if (!watchActive) {
-                Text(
-                    "Watch belum terhubung · PPG & suhu kulit tidak aktif",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+                    Text(
+                        "Watch belum terhubung. Rekaman audio tetap berjalan.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (onReconnectWatch != null) {
+                        OutlinedButton(
+                            onClick = onReconnectWatch,
+                            enabled = !isReconnectingWatch,
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        ) {
+                            if (isReconnectingWatch) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Menghubungkan…")
+                            } else {
+                                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Hubungkan Watch")
+                            }
+                        }
+                    }
+                }
             } else {
                 val fontScale = LocalDensity.current.fontScale
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -630,7 +705,7 @@ internal fun PhysiologicalMonitoringPanel(snapshot: LiveBiosignalSnapshot, modif
                                     ?.let { "Baseline ${it.roundToInt()} BPM" }
                                     ?: summary?.medianBpm?.takeIf { it.isFinite() }
                                         ?.let { "Median ${it.roundToInt()} BPM" }
-                                    ?: "Baseline 60 dtk",
+                                    ?: "Menunggu baseline",
                                 modifier = Modifier.weight(1f)
                             )
                             Divider(
@@ -653,7 +728,7 @@ internal fun PhysiologicalMonitoringPanel(snapshot: LiveBiosignalSnapshot, modif
                                     ?.let { "Baseline ${it.roundToInt()} BPM" }
                                     ?: summary?.medianBpm?.takeIf { it.isFinite() }
                                         ?.let { "Median ${it.roundToInt()} BPM" }
-                                    ?: "Baseline 60 dtk",
+                                    ?: "Menunggu baseline",
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Divider(color = clinical.borderSubtle)
@@ -661,6 +736,31 @@ internal fun PhysiologicalMonitoringPanel(snapshot: LiveBiosignalSnapshot, modif
                                 temp = temp,
                                 modifier = Modifier.fillMaxWidth()
                             )
+                        }
+                    }
+                }
+
+                LivePrvCompactStrip(
+                    prv = monitor.latestPrvByChannel[selectedPpgType]
+                        ?: monitor.latestPrvByChannel[PpgType.GREEN]
+                        ?: monitor.latestPrvByChannel[PpgType.IR],
+                    onOpenPrvAnalysis = onOpenPrvAnalysis
+                )
+
+                if (!hasLivePpgData && !hasLiveTempData && onReconnectWatch != null) {
+                    OutlinedButton(
+                        onClick = onReconnectWatch,
+                        enabled = !isReconnectingWatch,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        if (isReconnectingWatch) {
+                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Menghubungkan ulang…")
+                        } else {
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Hubungkan ulang Watch")
                         }
                     }
                 }
@@ -757,7 +857,7 @@ internal fun TemperatureMetricTile(temp: LiveTemperatureSnapshot, modifier: Modi
     val clinical = MaterialTheme.clinicalColors
     val tempStatusTag = when (temp.status) {
         ThermalSignalStatus.ACTIVE -> "Aktif"
-        ThermalSignalStatus.WARMING_UP -> "Kalibrasi"
+        ThermalSignalStatus.WARMING_UP -> if (temp.totalSampleCount > 0) "Kalibrasi" else "Menunggu"
         ThermalSignalStatus.PAUSED -> "Dijeda"
         ThermalSignalStatus.STALE -> "Tertunda"
         ThermalSignalStatus.INVALID_STATUS -> "Tak valid"
@@ -773,6 +873,8 @@ internal fun TemperatureMetricTile(temp: LiveTemperatureSnapshot, modifier: Modi
             val arrow = if (temp.deltaC >= 0f) "↑" else "↓"
             String.format(Locale.US, "%s %.1f °C baseline", arrow, abs(temp.deltaC))
         }
+        temp.status == ThermalSignalStatus.WARMING_UP && temp.totalSampleCount == 0 ->
+            "Menunggu sensor suhu"
         temp.status == ThermalSignalStatus.WARMING_UP && temp.warmupRemainingSeconds > 0 ->
             "Baseline ${temp.warmupRemainingSeconds}d"
         else -> temp.statusReason ?: tempStatusTag
@@ -843,7 +945,7 @@ private fun LiveTemperatureSparkline(points: List<SkinTemperatureObservation>, b
             contentAlignment = Alignment.CenterStart
         ) {
             Text(
-                "Menunggu tren suhu 120d…",
+                "Menunggu data suhu…",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1156,6 +1258,90 @@ internal fun VerbatimLatestMarkerBanner(marker: DivergenceEventEntity?, onClick:
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
+        }
+    }
+}
+
+@Composable
+private fun LivePrvCompactStrip(prv: PrvMetrics?, onOpenPrvAnalysis: (() -> Unit)? = null) {
+    val clinical = MaterialTheme.clinicalColors
+    val ready = prv != null && prv.isQualityPassed
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = clinical.surfaceSubtle
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.Small, vertical = AppSpacing.Compact),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "RMSSD",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (ready) {
+                            prv.rmssdMs?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.0f ms", it) } ?: "—"
+                        } else {
+                            "—"
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = clinical.prv
+                    )
+                }
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
+                    Text(
+                        "SDNN",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = if (ready) {
+                            prv.sdnnMs?.takeIf { it.isFinite() }?.let { String.format(Locale.US, "%.0f ms", it) } ?: "—"
+                        } else {
+                            "—"
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFeatureSettings = "tnum",
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = clinical.prv
+                    )
+                }
+            }
+            if (onOpenPrvAnalysis != null) {
+                Divider(color = clinical.borderSubtle)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clickable { onOpenPrvAnalysis() }
+                        .padding(horizontal = AppSpacing.Small),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Analisis PRV",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = clinical.physiological,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "›",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = clinical.physiological
+                    )
+                }
+            }
         }
     }
 }

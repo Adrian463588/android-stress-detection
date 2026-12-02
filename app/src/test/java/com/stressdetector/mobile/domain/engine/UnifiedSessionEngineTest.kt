@@ -134,6 +134,43 @@ class UnifiedSessionEngineTest {
     }
 
     @Test
+    fun `mid session reconnectWatch attaches Watch and biosignal monitoring without interrupting audio`() = runBlocking {
+        val consent = InMemoryConsentRepository()
+        val sessionId = "mid-reconnect"
+        val userId = "local-user"
+        val audio = FailingStopAudioEngine(sessionId)
+        val watch = FakeWatchSessionCoordinator()
+        val biosignal = FakeLiveBiosignalEngine(sessionId)
+        val engine = UnifiedSessionEngine(
+            mock(UnifiedSessionRepository::class.java),
+            audio,
+            biosignal,
+            watch,
+            consent,
+            mock(VerbatimSessionFinalizer::class.java),
+            EmptyAnnotationRepository,
+            timelineFactory = { id -> SessionTimeline.start(id, utcNowMillis = { 0L }, monotonicNowMillis = { 0L }) }
+        )
+        val recording = consent.grant(consentRecord(userId, sessionId, ConsentScope.VERBATIM_RECORDING))
+        engine.startSession(sessionId, userId, recording, monitoringEnabled = false)
+        assertEquals(0, watch.startCalls)
+        assertEquals(0, biosignal.startCalls)
+
+        val monitoring = consent.grant(consentRecord(userId, sessionId, ConsentScope.LIVE_MONITORING))
+        val reconnect = engine.reconnectWatch(monitoring, watchWearerRole = "CLIENT")
+
+        assertTrue(reconnect.isSuccess)
+        assertTrue(engine.isSessionActive.value)
+        assertEquals(0, audio.stopCalls)
+        assertEquals(1, watch.startCalls)
+        assertEquals(1, biosignal.startCalls)
+        assertTrue(engine.monitorStatus.value.startsWith("STARTED"))
+
+        engine.stopSession()
+        assertEquals(1, watch.stopCalls)
+    }
+
+    @Test
     fun `double stop after audio failure is idempotent and retains failure evidence`() = runBlocking {
         val consent = InMemoryConsentRepository()
         val sessionId = "session-failure"

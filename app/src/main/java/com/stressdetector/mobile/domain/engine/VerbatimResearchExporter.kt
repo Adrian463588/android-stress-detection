@@ -3,6 +3,9 @@
 package com.stressdetector.mobile.domain.engine
 
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
+import com.stressdetector.mobile.signal.ClinicalPrvAnalyzer
+import com.stressdetector.mobile.signal.DetailedPrvReport
+import com.stressdetector.mobile.signal.PrvWindowKind
 import com.stressdetector.shared.PpgType
 import java.io.OutputStream
 import java.nio.charset.StandardCharsets
@@ -78,23 +81,41 @@ object VerbatimResearchExporter {
         prvByChannel: Map<PpgType, PrvMetrics> = emptyMap(),
         clockBindingSource: String = "UNBOUND",
         skinTemperatureSamples: List<SkinTemperatureObservation> = emptyList(),
-        thermalAlgorithmVersion: String = ThermalPolicyConfig.DEFAULT_ALGORITHM_VERSION
+        thermalAlgorithmVersion: String = ThermalPolicyConfig.DEFAULT_ALGORITHM_VERSION,
+        prvReports: List<DetailedPrvReport> = emptyList()
     ): String {
-        val prvList = prvByChannel.values.map { metrics ->
+        val mergedPrv = prvByChannel.toMutableMap()
+        prvReports.groupBy { it.channel }.forEach { (ch, reports) ->
+            if (ch !in mergedPrv) {
+                val chosen = reports.firstOrNull { it.windowKind == PrvWindowKind.RESTING_300S }
+                    ?: reports.firstOrNull { it.windowKind == PrvWindowKind.STANDARD_300S }
+                    ?: reports.firstOrNull { it.windowKind == PrvWindowKind.FULL_SESSION }
+                chosen?.let { mergedPrv[ch] = ClinicalPrvAnalyzer.toPrvMetrics(it) }
+            }
+        }
+        val prvList = mergedPrv.values.map { metrics ->
+            val matchingReport = prvReports.firstOrNull { it.channel == metrics.channel }
             linkedMapOf<String, Any>(
                 "channel" to metrics.channel.name,
                 "window_seconds" to metrics.windowSeconds,
                 "valid_ibi_count" to metrics.validIbiCount,
-                "quality_passed" to metrics.isQualityPassed
+                "quality_passed" to metrics.isQualityPassed,
+                "sdnn_ddof" to 1,
+                "algorithm_version" to metrics.algorithmVersion
             ).apply {
                 metrics.rmssdMs?.let { put("rmssd_ms", it.toDouble()) }
                 metrics.sdnnMs?.let { put("sdnn_ms", it.toDouble()) }
                 metrics.pnn50Pct?.let { put("pnn50_pct", it.toDouble()) }
+                metrics.sd1Ms?.let { put("sd1_ms", it.toDouble()) }
+                metrics.sd2Ms?.let { put("sd2_ms", it.toDouble()) }
+                metrics.sd2Sd1Ratio?.let { put("sd2_sd1_ratio", it.toDouble()) }
+                matchingReport?.let { put("spectral_status", it.spectral.status.code) }
             }
         }
         val metadata = linkedMapOf<String, Any>(
             "schema_version" to RESEARCH_EXPORT_SCHEMA,
             "session_id_hash" to summary.sessionId.hashCode().toUInt().toString(16),
+            "session_protocol" to summary.sessionProtocol,
             "language_code" to summary.languageCode,
             "watch_wearer_role" to summary.watchWearerRole,
             "duration_seconds" to summary.durationSeconds,
@@ -107,6 +128,7 @@ object VerbatimResearchExporter {
             "event_count" to events.distinctBy { it.eventId }.size,
             "audio_gap_count" to summary.audioGaps.size,
             "prv_summary" to prvList,
+            "prv_window_count" to prvReports.size,
             "thermal_summary" to thermalSummaryMap(skinTemperatureSamples, thermalAlgorithmVersion),
             "clinical_disclaimer" to "Research telemetry only; never a diagnostic finding or deception indicator."
         )
@@ -194,6 +216,91 @@ object VerbatimResearchExporter {
         prvByChannel: Map<PpgType, PrvMetrics> = emptyMap()
     ) {
         output.write(buildCsv(summary, events, prvByChannel).toByteArray(StandardCharsets.UTF_8))
+        output.flush()
+    }
+
+    /** Exports per-beat non-bridged PPI series (preferring full-session series per channel). */
+    fun buildPpiCsv(reports: List<DetailedPrvReport>): String = buildString {
+        appendLine(
+            "channel,window_kind,peak_index,start_elapsed_ms,end_elapsed_ms,ppi_ms," +
+                "hr_bpm,is_valid,is_adjacent_pair_start,rejection_reason,algorithm_version"
+        )
+        val primaryPerChannel = reports
+            .groupBy { it.channel }
+            .values
+            .mapNotNull { channelReports ->
+                channelReports.firstOrNull { it.windowKind == PrvWindowKind.FULL_SESSION }
+                    ?: channelReports.firstOrNull()
+            }
+        primaryPerChannel.forEach { report ->
+            report.ppiSeries.forEach { sample ->
+                append(csvCell(report.channel.assetSuffix)).append(',')
+                append(csvCell(report.windowKind.name)).append(',')
+                append(sample.peakIndex).append(',')
+                append(sample.startElapsedMs).append(',')
+                append(sample.endElapsedMs).append(',')
+                append(fmtFloat(sample.ppiMs)).append(',')
+                append(fmtFloat(sample.hrBpm)).append(',')
+                append(sample.isValid).append(',')
+                append(sample.isAdjacentPairStart).append(',')
+                append(csvCell(sample.rejectionReason.orEmpty())).append(',')
+                appendLine(csvCell(report.algorithmVersion))
+            }
+        }
+    }
+
+    /** Exports window-level PRV time, non-linear Poincare, and gated spectral results. */
+    fun buildPrvWindowsCsv(reports: List<DetailedPrvReport>): String = buildString {
+        appendLine(
+            "channel,window_kind,window_label,range_start_elapsed_ms,range_end_elapsed_ms," +
+                "window_seconds,is_preview,mean_hr_bpm,median_hr_bpm,mean_ppi_ms,median_ppi_ms," +
+                "rmssd_ms,sdnn_ms,pnn50_pct,sd1_ms,sd2_ms,sd2_sd1_ratio,spectral_status," +
+                "spectral_reason,lf_power_ms2,hf_power_ms2,lf_hf_ratio,lf_nu,hf_nu," +
+                "valid_interval_count,rejected_interval_count,total_candidate_count," +
+                "valid_coverage_pct,is_quality_passed,insufficiency_reason,algorithm_version"
+        )
+        reports.forEach { r ->
+            append(csvCell(r.channel.assetSuffix)).append(',')
+            append(csvCell(r.windowKind.name)).append(',')
+            append(csvCell(r.windowLabel)).append(',')
+            append(r.rangeStartElapsedMs).append(',')
+            append(r.rangeEndElapsedMs).append(',')
+            append(r.windowSeconds).append(',')
+            append(r.isPreview).append(',')
+            append(fmtFloat(r.meanHrBpm)).append(',')
+            append(fmtFloat(r.medianHrBpm)).append(',')
+            append(fmtFloat(r.meanPpiMs)).append(',')
+            append(fmtFloat(r.medianPpiMs)).append(',')
+            append(fmtFloat(r.rmssdMs)).append(',')
+            append(fmtFloat(r.sdnnMs)).append(',')
+            append(fmtFloat(r.pnn50Pct)).append(',')
+            append(fmtFloat(r.poincare?.sd1Ms)).append(',')
+            append(fmtFloat(r.poincare?.sd2Ms)).append(',')
+            append(fmtFloat(r.poincare?.sd2Sd1Ratio)).append(',')
+            append(csvCell(r.spectral.status.code)).append(',')
+            append(csvCell(r.spectral.reason.orEmpty())).append(',')
+            append(fmtFloat(r.spectral.lfPowerMs2)).append(',')
+            append(fmtFloat(r.spectral.hfPowerMs2)).append(',')
+            append(fmtFloat(r.spectral.lfHfRatio)).append(',')
+            append(fmtFloat(r.spectral.lfNormalizedNu)).append(',')
+            append(fmtFloat(r.spectral.hfNormalizedNu)).append(',')
+            append(r.validIntervalCount).append(',')
+            append(r.rejectedIntervalCount).append(',')
+            append(r.totalCandidateCount).append(',')
+            append(fmtFloat(r.validCoveragePct)).append(',')
+            append(r.isQualityPassed).append(',')
+            append(csvCell(r.insufficiencyReason.orEmpty())).append(',')
+            appendLine(csvCell(r.algorithmVersion))
+        }
+    }
+
+    fun writePpiCsv(output: OutputStream, reports: List<DetailedPrvReport>) {
+        output.write(buildPpiCsv(reports).toByteArray(StandardCharsets.UTF_8))
+        output.flush()
+    }
+
+    fun writePrvWindowsCsv(output: OutputStream, reports: List<DetailedPrvReport>) {
+        output.write(buildPrvWindowsCsv(reports).toByteArray(StandardCharsets.UTF_8))
         output.flush()
     }
 

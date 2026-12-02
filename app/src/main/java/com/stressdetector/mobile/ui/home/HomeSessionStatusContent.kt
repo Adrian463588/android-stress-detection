@@ -1,16 +1,22 @@
 package com.stressdetector.mobile.ui.home
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -19,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -30,6 +38,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stressdetector.mobile.ui.LocalAppMotion
 import com.stressdetector.mobile.ui.StatusDot
+import com.stressdetector.mobile.ui.clinicalColors
+import com.stressdetector.mobile.ui.tabular
+
+private const val FOCUS_RING_SIZE_DP = 160
+private const val FOCUS_RING_STROKE_DP = 10
+private const val FOCUS_ICON_SIZE_DP = 28
 
 internal data class HomeSessionStatusContent(
     val state: HomeUiState,
@@ -54,13 +68,11 @@ private data class SessionActionModel(
 @Composable
 internal fun SessionStatusCardContent(model: HomeSessionStatusContent, onEvent: (HomeEvent) -> Unit, onTechnicalDetails: () -> Unit) {
     val state = model.state
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(
-            text = evidenceScopeLabel(),
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SessionStatusHeader(state, model.statusColor)
+        if (state.status == HomeSessionStatus.READY || state.status == HomeSessionStatus.PREREQUISITE_REQUIRED) {
+            HomeFocusDurationRing(accent = model.statusColor)
+        }
         if (model.showLiveProgress) {
             SessionProgress(state, model.statusColor)
         }
@@ -115,18 +127,67 @@ private fun SessionStatusHeader(state: HomeUiState, statusColor: Color) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         StatusDot(color = statusColor, size = 10.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "STATUS SESI",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = state.primaryStatusLabel,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = statusColor,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-            )
+        Text(
+            text = state.primaryStatusLabel,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = statusColor,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+        )
+        Text(
+            text = "Galaxy Watch",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun HomeFocusDurationRing(accent: Color) {
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primaryColor = MaterialTheme.clinicalColors.physiological
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier.size(FOCUS_RING_SIZE_DP.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.size(FOCUS_RING_SIZE_DP.dp)) {
+                val strokePx = FOCUS_RING_STROKE_DP.dp.toPx()
+                drawArc(
+                    color = trackColor,
+                    startAngle = 0f,
+                    sweepAngle = 360f,
+                    useCenter = false,
+                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.MonitorHeart,
+                    contentDescription = null,
+                    tint = if (accent == MaterialTheme.colorScheme.error) accent else primaryColor,
+                    modifier = Modifier.size(FOCUS_ICON_SIZE_DP.dp)
+                )
+                Text(
+                    text = "05:00",
+                    style = MaterialTheme.typography.displayMedium.tabular(),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "Durasi pengukuran",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

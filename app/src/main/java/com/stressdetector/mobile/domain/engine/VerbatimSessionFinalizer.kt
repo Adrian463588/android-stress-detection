@@ -3,6 +3,7 @@ package com.stressdetector.mobile.domain.engine
 import com.google.gson.Gson
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
 import com.stressdetector.mobile.security.EncryptedStorageService
+import com.stressdetector.mobile.signal.DetailedPrvReport
 import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,6 +22,7 @@ data class VerbatimSessionArtifacts(
     val summaryStatus: String,
     val ppgManifestPath: String? = null,
     val ppgCaptureStatus: String = PpgCaptureStatus.UNAVAILABLE.name,
+    val prvReports: List<DetailedPrvReport> = emptyList(),
     val warnings: List<String> = emptyList()
 )
 
@@ -51,7 +53,9 @@ class VerbatimSessionFinalizer(
         ppgArchive: VerbatimPpgArchiveResult = VerbatimPpgArchiveResult.unavailable("archive_not_provided"),
         audioStartSessionElapsedMillis: Long? = null,
         skinTemperatureSamples: List<SkinTemperatureObservation> = emptyList(),
-        thermalAlgorithmVersion: String = ThermalPolicyConfig.DEFAULT_ALGORITHM_VERSION
+        thermalAlgorithmVersion: String = ThermalPolicyConfig.DEFAULT_ALGORITHM_VERSION,
+        sessionProtocol: String = "COUNSELING",
+        ppgElapsedToSessionElapsed: (Long) -> Long = { it }
     ): VerbatimSessionArtifacts {
         require(recordedAudio.sessionId == sessionId) { "Recorded audio belongs to another session." }
         val folder = "verbatim_sessions/${folderName(customSessionName, recordedAudio.startedAtUtcMillis)}"
@@ -202,6 +206,34 @@ class VerbatimSessionFinalizer(
                 )
             }
         }
+        val prvReports = if (ppgRawPublished) {
+            runCatching {
+                VerbatimPpgReader(encryptedStorage).extractSessionPrv(
+                    userId = userId,
+                    folderPath = folder,
+                    sessionProtocol = sessionProtocol,
+                    ppgElapsedToSessionElapsed = ppgElapsedToSessionElapsed
+                )
+            }.getOrDefault(emptyList())
+        } else {
+            emptyList()
+        }
+        if (prvReports.isNotEmpty()) {
+            runCatching {
+                val ppiCsv = VerbatimResearchExporter.buildPpiCsv(prvReports)
+                val windowsCsv = VerbatimResearchExporter.buildPrvWindowsCsv(prvReports)
+                encryptedStorage.writeEncryptedFile(
+                    userId,
+                    "$folder/ppi.csv.enc",
+                    ByteArrayInputStream(ppiCsv.toByteArray(Charsets.UTF_8))
+                )
+                encryptedStorage.writeEncryptedFile(
+                    userId,
+                    "$folder/prv_windows.csv.enc",
+                    ByteArrayInputStream(windowsCsv.toByteArray(Charsets.UTF_8))
+                )
+            }
+        }
         val tracePublisher = VerbatimSignalTracePublication(encryptedStorage)
         val trace = tracePublisher.publish(userId, recordedAudio, folder, audioStartSessionElapsedMillis)
         val cleanupPaths = buildList {
@@ -226,6 +258,7 @@ class VerbatimSessionFinalizer(
             summaryStatus = summary.second,
             ppgManifestPath = ppgManifestPath.takeIf { ppgRawPublished },
             ppgCaptureStatus = ppgStatus.name,
+            prvReports = prvReports,
             warnings = warnings
         )
     }

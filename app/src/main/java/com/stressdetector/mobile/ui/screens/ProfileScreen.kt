@@ -72,6 +72,7 @@ import com.stressdetector.mobile.domain.engine.ResponseProfile
 import com.stressdetector.mobile.domain.voice.VoiceLanguage
 import com.stressdetector.mobile.domain.voice.VoiceSendMode
 import com.stressdetector.mobile.ml.artifacts.ArtifactState
+import com.stressdetector.mobile.ml.artifacts.MirrorState
 import com.stressdetector.mobile.ml.llm.ModelDownloadState
 import com.stressdetector.mobile.ml.llm.isRuntimePreflightFailure
 import com.stressdetector.mobile.ml.speech.SpeechBundleDownloadState
@@ -1386,11 +1387,20 @@ private fun embeddingStatusLabel(state: ArtifactState, recovery: DurableArtifact
         is ArtifactState.Downloading -> "Mengunduh ${state.fileName}"
         ArtifactState.Verifying -> "Memverifikasi checksum"
         ArtifactState.Preflighting -> "Memeriksa runtime"
-        is ArtifactState.Ready -> "Siap offline · ${state.mirrorState.name.lowercase()}"
+        is ArtifactState.Ready -> "Siap offline · ${state.mirrorState.uiLabel()}"
         is ArtifactState.RetryableFailure -> "Proses dapat dicoba lagi"
         is ArtifactState.Corrupt -> "File rusak atau tidak tepercaya"
         is ArtifactState.RuntimeIncompatible -> "File tersedia; runtime tidak kompatibel"
     }
+}
+
+private fun MirrorState.uiLabel(): String = when (this) {
+    MirrorState.IN_SYNC -> "selaras"
+    MirrorState.LOCAL_ONLY -> "hanya lokal"
+    MirrorState.SAF_ONLY -> "folder eksternal saja"
+    MirrorState.MISSING -> "belum ada"
+    MirrorState.CORRUPT -> "rusak"
+    MirrorState.OUTDATED -> "usang"
 }
 
 private fun voiceStatusLabel(ready: Boolean, speechBusy: Boolean, recovery: DurableArtifactRecovery?): String = when (recovery?.state) {

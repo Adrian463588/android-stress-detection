@@ -64,8 +64,9 @@ class HomeSessionStatusCardTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithText(evidenceScopeLabel()).assertIsDisplayed()
+        composeRule.onNodeWithText(evidenceScopeLabel()).assertDoesNotExist()
         composeRule.onNodeWithText("Merekam").assertIsDisplayed()
+        composeRule.onNodeWithText("Lihat detail teknis").assertIsDisplayed()
     }
 
     @Test
@@ -86,7 +87,7 @@ class HomeSessionStatusCardTest {
             }
         }
 
-        composeRule.onAllNodesWithText("Sinyal tidak cukup").assertCountEquals(3)
+        composeRule.onAllNodesWithText("Sinyal belum cukup").assertCountEquals(3)
     }
 
     @Test
@@ -227,7 +228,7 @@ class HomeSessionStatusCardTest {
         composeRule.mainClock.advanceTimeByFrame()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithText("Awan Melayang").assertCountEquals(0)
-        composeRule.onNodeWithText("Sinyal tidak cukup untuk menentukan hasil. Periksa detail teknis.").assertIsDisplayed()
+        composeRule.onNodeWithText("Sinyal belum cukup untuk menentukan hasil. Periksa detail teknis.").assertIsDisplayed()
     }
 
     @Test

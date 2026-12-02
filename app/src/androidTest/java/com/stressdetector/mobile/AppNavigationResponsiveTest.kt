@@ -52,7 +52,7 @@ class AppNavigationResponsiveTest {
     @Test fun labelsRemainVisibleWhenTheirMeasuredTextFits() {
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
-                MaterialTheme { Box(Modifier.width(600.dp)) { AppBottomNavigation(Screen.Verbatim, {}) } }
+                MaterialTheme { Box(Modifier.width(375.dp)) { AppBottomNavigation(Screen.Verbatim, {}) } }
             }
         }
         APP_DESTINATIONS.forEach { compose.onNodeWithText(it.label).assertIsDisplayed() }

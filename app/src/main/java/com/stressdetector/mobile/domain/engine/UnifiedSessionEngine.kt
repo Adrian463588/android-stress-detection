@@ -99,8 +99,77 @@ class UnifiedSessionEngine(
     val liveSessionState: StateFlow<UnifiedSessionLiveSnapshot> = _liveSessionState.asStateFlow()
     val watchSessionState: StateFlow<WatchSessionState> = watchSessionCoordinator.state
 
+    @Volatile
     private var currentSessionId: String? = null
     private var currentUserId: String? = null
+
+    fun activeSessionId(): String? = currentSessionId
+
+    /**
+     * Reconnects or attaches Galaxy Watch monitoring to an active Verbatim+ session
+     * without interrupting ongoing microphone audio recording or transcript timelines.
+     */
+    suspend fun reconnectWatch(monitoringConsent: ConsentToken, watchWearerRole: String? = null): Result<Unit> =
+        sessionLifecycleMutex.withLock {
+            val sessionId = currentSessionId
+            val userId = currentUserId
+            val timeline = currentTimeline
+            if (!_isSessionActive.value || sessionStopping || sessionId == null || userId == null || timeline == null) {
+                return@withLock Result.failure(IllegalStateException("Tidak ada sesi Verbatim+ yang aktif."))
+            }
+            runCatching {
+                consentRepository.require(monitoringConsent, userId, sessionId, ConsentScope.LIVE_MONITORING)
+                val resolvedRole = watchWearerRole?.takeIf(String::isNotBlank)
+                    ?: currentWatchWearerRole.takeIf { it != WatchWearerRole.UNSPECIFIED.name }
+                    ?: WatchWearerRole.CLIENT.name
+                if (watchSessionActive) {
+                    runCatching { watchSessionCoordinator.stop(sessionId, completionExpected = false) }
+                    watchSessionActive = false
+                }
+                if (biosignalMonitoringActive) {
+                    runCatching {
+                        withContext(Dispatchers.Default) {
+                            biosignalEngine.stopMonitoringAndDrain()
+                        }
+                    }
+                    biosignalMonitoringActive = false
+                }
+                val watchStart = watchSessionCoordinator.start(sessionId, WearSessionMode.VERBATIM_AROUSAL)
+                watchStart.getOrThrow()
+                watchSessionActive = true
+                currentWatchWearerRole = resolvedRole
+                isThermalWatchEnabled = true
+                thermalEngine.beginSession(sessionId, resolvedRole, watchEnabled = true)
+                val stream = ppgRepository?.state?.value
+                if (stream?.sessionId == sessionId &&
+                    stream.sessionMode == WearSessionMode.VERBATIM_AROUSAL &&
+                    stream.sessionNonce.isNotBlank()
+                ) {
+                    runCatching {
+                        verbatimPpgArchive?.begin(
+                            sessionId = sessionId,
+                            sessionNonce = stream.sessionNonce,
+                            userId = userId
+                        )
+                    }
+                }
+                biosignalEngine.bindSessionTimeline(timeline)
+                when (val monitorStart = biosignalEngine.startMonitoring(sessionId)) {
+                    LiveMonitorStartResult.Started -> {
+                        biosignalMonitoringActive = true
+                        currentMonitorStatus = "STARTED; WAITING_FOR_PPG"
+                    }
+                    is LiveMonitorStartResult.Unavailable -> {
+                        currentMonitorStatus = "UNAVAILABLE: ${monitorStart.reason}"
+                    }
+                    is LiveMonitorStartResult.Failed -> {
+                        currentMonitorStatus = "FAILED: ${monitorStart.reason}"
+                    }
+                }
+                _monitorStatus.value = currentMonitorStatus
+                publishLiveSessionState(sessionId)
+            }
+        }
     private var currentSessionName: String = "Session"
     private var transcriptJob: Job? = null
     private var speechProcessingJob: Job? = null
@@ -113,6 +182,7 @@ class UnifiedSessionEngine(
     private var watchSessionActive = false
     private var biosignalMonitoringActive = false
     private var currentWatchWearerRole: String = WatchWearerRole.CLIENT.name
+    private var currentSessionProtocol: String = "COUNSELING"
     private var isThermalWatchEnabled = false
     private var isSessionPaused = false
 
@@ -148,7 +218,8 @@ class UnifiedSessionEngine(
         languageCode: String = "id",
         audioInput: AudioInputSource = AudioInputSource.Microphone,
         monitoringEnabled: Boolean = monitoringConsent != null,
-        watchWearerRole: String = "CLIENT"
+        watchWearerRole: String = "CLIENT",
+        sessionProtocol: String = "COUNSELING"
     ) = sessionLifecycleMutex.withLock {
         startSessionInternal(
             sessionId = sessionId,
@@ -159,7 +230,8 @@ class UnifiedSessionEngine(
             languageCode = languageCode,
             audioInput = audioInput,
             monitoringEnabled = monitoringEnabled,
-            watchWearerRole = watchWearerRole
+            watchWearerRole = watchWearerRole,
+            sessionProtocol = sessionProtocol
         )
     }
 
@@ -173,7 +245,8 @@ class UnifiedSessionEngine(
         languageCode: String,
         audioInput: AudioInputSource,
         monitoringEnabled: Boolean,
-        watchWearerRole: String = "CLIENT"
+        watchWearerRole: String = "CLIENT",
+        sessionProtocol: String = "COUNSELING"
     ) {
         check(!_isSessionActive.value && !sessionStopping) { "A clinical session is already active or finalizing." }
         _sessionError.value = null
@@ -204,11 +277,13 @@ class UnifiedSessionEngine(
                 consentGranted = true,
                 sessionName = sessionName,
                 watchWearerRole = watchWearerRole,
-                languageCode = languageCode
+                languageCode = languageCode,
+                sessionProtocol = sessionProtocol
             )
             currentSessionId = sessionId
             currentUserId = userId
             currentSessionName = sessionName
+            currentSessionProtocol = sessionProtocol
             currentTimeline = timeline
             watchSessionActive = false
             biosignalMonitoringActive = false
@@ -736,7 +811,11 @@ class UnifiedSessionEngine(
                     annotations = annotationRepository.getAnnotationsForSession(sessionId),
                     ppgArchive = ppgArchiveResult,
                     audioStartSessionElapsedMillis = timeline?.audioStartElapsedMillisOrNull(),
-                    skinTemperatureSamples = finalTemperatureSamples
+                    skinTemperatureSamples = finalTemperatureSamples,
+                    sessionProtocol = currentSessionProtocol,
+                    ppgElapsedToSessionElapsed = { ppgMs ->
+                        timeline?.ppgElapsedToSessionElapsed(ppgMs) ?: ppgMs
+                    }
                 )
             }
         }.onFailure { error ->
@@ -762,6 +841,12 @@ class UnifiedSessionEngine(
         }.onFailure { error ->
             error.rethrowIfCancellation()
             persistenceFailures += "temperature:${error.message ?: "failed"}"
+        }
+        runCatching {
+            repository.savePrvAnalyses(sessionId, artifacts?.prvReports.orEmpty())
+        }.onFailure { error ->
+            error.rethrowIfCancellation()
+            persistenceFailures += "prv:${error.message ?: "failed"}"
         }
         val processingError = completedStop.processingError
         processingError?.let { error ->

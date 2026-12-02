@@ -193,14 +193,18 @@ dependencies {
     // Compose UI 1.9.0 is the smallest line whose lint artifacts support the
     // AGP 8.8.2+ analysis API required by the Kotlin 2.x toolchain.
     def composeUiVersion = "1.9.0"
+    def composeMaterial3Version = "1.3.2"
     // The extended icons artifact has an independent release cadence.
     def composeMaterialIconsVersion = "1.7.8"
     implementation project(":shared")
     implementation project(":inference")
     implementation "androidx.activity:activity-compose:1.7.2"
-    implementation "androidx.compose.material3:material3:1.1.2"
+    implementation "androidx.compose.material3:material3:${composeMaterial3Version}"
     implementation "androidx.navigation:navigation-compose:2.7.6"
     implementation "androidx.compose.ui:ui:${composeUiVersion}"
+    implementation "androidx.compose.foundation:foundation:${composeUiVersion}"
+    implementation "androidx.compose.foundation:foundation-layout:${composeUiVersion}"
+    implementation "androidx.compose.animation:animation:${composeUiVersion}"
     implementation "androidx.compose.material:material-icons-extended:${composeMaterialIconsVersion}"
     implementation "androidx.lifecycle:lifecycle-runtime-ktx:2.6.2"
     implementation "androidx.lifecycle:lifecycle-viewmodel-compose:2.6.2"
@@ -219,7 +223,7 @@ dependencies {
     implementation "org.jetbrains.kotlinx:kotlinx-datetime:0.4.1"
     implementation "javax.inject:javax.inject:1"
     implementation "com.google.code.gson:gson:2.11.0"
-    implementation "androidx.compose.material3:material3-window-size-class:1.1.2"
+    implementation "androidx.compose.material3:material3-window-size-class:${composeMaterial3Version}"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
     implementation "com.fleeksoft.ksoup:ksoup:0.2.6"
     // LiteRT-LM assets are user-imported and accepted only after signed-manifest

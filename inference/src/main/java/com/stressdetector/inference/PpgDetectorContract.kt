@@ -196,17 +196,16 @@ data class PpgPeakDetection(
 
 /** Detector semantics shared by the Android implementation of the Python contract. */
 object BackendPpgPeakDetector {
-    fun detect(values: DoubleArray, samplingRateHz: Double, contract: PpgDetectorContract): PpgPeakDetection {
+    /** Runs only the validated bandpass peak/trough extractor without 180s ONNX gate checks. */
+    fun detectRawPeaks(values: DoubleArray, samplingRateHz: Double, contract: PpgDetectorContract): Pair<IntArray, IntArray> {
         contract.requireValid()
         require(values.isNotEmpty() && values.all(Double::isFinite)) { "non_finite_detector_input" }
         require(samplingRateHz.isFinite() && samplingRateHz > 0.0) { "invalid_detector_input_rate" }
-        // The frozen rate describes the training cohort. Model-bound Gold uses
-        // (sample count - 1) / observed endpoint span for each feature window.
         require(PpgSamplingPolicy.isCompatible(samplingRateHz, contract.model_rate_hz)) {
             "detector_input_rate_mismatch"
         }
 
-        val (peaks, troughs) = when (contract.detector_method) {
+        return when (contract.detector_method) {
             "neurokit2_ppg_charlton_msptdfast" -> {
                 // Match peak_detection.py: round only the integer-only detector
                 // parameter; intervals and morphology retain the feature rate.
@@ -223,6 +222,10 @@ object BackendPpgPeakDetector {
             "scipy_find_peaks_adaptive" -> scipyAdaptive(values, samplingRateHz, contract)
             else -> error("unsupported_detector_method")
         }
+    }
+
+    fun detect(values: DoubleArray, samplingRateHz: Double, contract: PpgDetectorContract): PpgPeakDetection {
+        val (peaks, troughs) = detectRawPeaks(values, samplingRateHz, contract)
         require(peaks.size >= contract.min_peak_count) { "insufficient_peaks:${peaks.size}" }
         val allIbi = DoubleArray(peaks.size - 1) { index ->
             (peaks[index + 1] - peaks[index]) * MILLIS_PER_SECOND / samplingRateHz

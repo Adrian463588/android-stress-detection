@@ -11,7 +11,6 @@ import com.stressdetector.mobile.domain.engine.PrvMetrics
 import com.stressdetector.shared.PpgFilterContract
 import com.stressdetector.shared.PpgType
 import com.stressdetector.shared.WearHeartRateBatch
-import kotlin.math.sqrt
 
 /**
  * Exploratory 1-second live BPM/PRV preview tracker for Verbatim+.
@@ -288,34 +287,25 @@ class LiveBpmPreviewTracker(
     }
 
     private fun computeIbiPrvFromWatch(validIbis: List<Int>): PrvMetrics? {
-        if (validIbis.size < 4) return null
-        val diffs = buildList<Double> {
-            for (i in 0 until validIbis.lastIndex) {
-                add(kotlin.math.abs(validIbis[i + 1] - validIbis[i]).toDouble())
-            }
-        }
-        val rmssd = sqrt(diffs.sumOf { it * it } / diffs.size).toFloat()
-        val mean = validIbis.average()
-        val sdnn = sqrt(validIbis.sumOf { (it - mean) * (it - mean) } / validIbis.size).toFloat()
-        val pnn50 = diffs.count { it > PrvFeatureExtractor.PNN50_THRESHOLD_MS }.toFloat() * 100f / diffs.size
-        val sorted = validIbis.sorted()
-        val median = if (sorted.size % 2 == 0) {
-            (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2f
-        } else {
-            sorted[sorted.size / 2].toFloat()
-        }
+        if (validIbis.size < ClinicalPrvAnalyzer.MIN_VARIABILITY_INTERVALS) return null
+        val intervals = validIbis.map { it.toDouble() }
+        val adjacentPairs = (0 until intervals.lastIndex).map { i -> intervals[i] to intervals[i + 1] }
+        val stats = ClinicalPrvAnalyzer.computeIntervalStats(intervals, adjacentPairs) ?: return null
         return PrvMetrics(
             channel = PpgType.GREEN,
-            rmssdMs = rmssd,
-            sdnnMs = sdnn,
-            pnn50Pct = pnn50,
-            meanPpiMs = mean.toFloat(),
-            medianPpiMs = median,
+            rmssdMs = stats.rmssdMs,
+            sdnnMs = stats.sdnnMs,
+            pnn50Pct = stats.pnn50Pct,
+            meanPpiMs = stats.meanPpiMs,
+            medianPpiMs = stats.medianPpiMs,
             validIbiCount = validIbis.size,
             candidateIbiCount = validIbis.size,
             validIbiRatio = 1f,
             windowSeconds = PrvFeatureExtractor.MIN_PRV_WINDOW_SECONDS,
-            isQualityPassed = true
+            isQualityPassed = true,
+            sd1Ms = stats.sd1Ms,
+            sd2Ms = stats.sd2Ms,
+            sd2Sd1Ratio = stats.sd2Sd1Ratio
         )
     }
 

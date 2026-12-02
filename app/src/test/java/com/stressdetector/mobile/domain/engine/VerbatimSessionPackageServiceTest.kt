@@ -4,14 +4,25 @@ package com.stressdetector.mobile.domain.engine
 
 import android.content.Context
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
+import com.stressdetector.mobile.data.repository.PrvEntityMapper
 import com.stressdetector.mobile.security.EncryptedFileRef
 import com.stressdetector.mobile.security.EncryptedStorageService
+import com.stressdetector.mobile.signal.DetailedPrvReport
+import com.stressdetector.mobile.signal.PoincareMetrics
+import com.stressdetector.mobile.signal.PoincarePoint
+import com.stressdetector.mobile.signal.PpiIntervalSample
+import com.stressdetector.mobile.signal.PrvWindowKind
+import com.stressdetector.mobile.signal.PsdBin
+import com.stressdetector.mobile.signal.SpectralPrvResult
+import com.stressdetector.mobile.signal.SpectralStatus
+import com.stressdetector.shared.PpgType
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.util.zip.ZipEntry
+import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -233,6 +244,111 @@ class VerbatimSessionPackageServiceTest {
         )
     }
 
+    @Test
+    fun exportAndImportRoundTripV3PreservesPrvPpiWindowsCsvAndPdfEntry() = runBlocking {
+        val prvReport = DetailedPrvReport(
+            channel = PpgType.GREEN,
+            windowKind = PrvWindowKind.RESTING_300S,
+            windowLabel = "00:00 – 05:00",
+            rangeStartElapsedMs = 0L,
+            rangeEndElapsedMs = 300_000L,
+            windowSeconds = 300,
+            isPreview = false,
+            meanHrBpm = 72.5f,
+            medianHrBpm = 72.0f,
+            meanPpiMs = 827.6f,
+            medianPpiMs = 833.3f,
+            rmssdMs = 39.4f,
+            sdnnMs = 47.1f,
+            pnn50Pct = 19.2f,
+            validIntervalCount = 340,
+            rejectedIntervalCount = 2,
+            totalCandidateCount = 342,
+            validCoveragePct = 99.41f,
+            isQualityPassed = true,
+            poincare = PoincareMetrics(
+                sd1Ms = 27.8f,
+                sd2Ms = 60.4f,
+                sd2Sd1Ratio = 2.17f,
+                pairCount = 2,
+                points = listOf(PoincarePoint(820f, 830f, 0L), PoincarePoint(830f, 835f, 830L))
+            ),
+            spectral = SpectralPrvResult(
+                status = SpectralStatus.AVAILABLE,
+                lfPowerMs2 = 590.2f,
+                hfPowerMs2 = 250.8f,
+                lfHfRatio = 2.35f,
+                lfNormalizedNu = 70.18f,
+                hfNormalizedNu = 29.82f,
+                psdBins = listOf(PsdBin(0.06f, 1100f), PsdBin(0.22f, 480f))
+            ),
+            ppiSeries = listOf(
+                PpiIntervalSample(0, 0L, 820L, 820f, 73.17f, true, true),
+                PpiIntervalSample(1, 820L, 1_650L, 830f, 72.29f, true, false)
+            )
+        )
+        val detail = VerbatimSessionDetail(
+            summary = VerbatimSessionSummary(
+                sessionId = "s-prv-v3",
+                sessionName = "Baseline Istirahat 01",
+                startedAtMillis = 1_760_000_000_000L,
+                endedAtMillis = 1_760_000_300_000L,
+                durationSeconds = 300L,
+                audioFilePath = "",
+                artifactFolderPath = "verbatim_sessions/prv_v3",
+                finalizationStatus = "COMPLETED",
+                summaryStatus = "NOT_REQUESTED",
+                watchWearerRole = "CLIENT",
+                sessionProtocol = "RESTING_BASELINE_5MIN"
+            ),
+            transcript = emptyList(),
+            divergenceEvents = emptyList(),
+            skinTemperatureSamples = emptyList(),
+            prvAnalyses = listOf(prvReport)
+        )
+        val pdfStubService = VerbatimSessionPackageService(
+            context = org.mockito.Mockito.mock(Context::class.java).also { ctx ->
+                `when`(ctx.applicationContext).thenReturn(ctx)
+                `when`(ctx.cacheDir).thenReturn(cacheRoot)
+            },
+            encryptedStorage = storage,
+            repository = repository,
+            pdfExporter = { _, out ->
+                out.write("%PDF-1.4\n%%Stub\n".toByteArray(StandardCharsets.US_ASCII))
+                true
+            }
+        )
+        val zipBytes = ByteArrayOutputStream().also { out ->
+            pdfStubService.exportSessionPackageToStream("local", detail, emptyList(), null, out)
+        }.toByteArray()
+
+        val entryNames = mutableSetOf<String>()
+        ZipInputStream(ByteArrayInputStream(zipBytes)).use { zis ->
+            while (true) {
+                val e = zis.nextEntry ?: break
+                entryNames += e.name
+                zis.closeEntry()
+            }
+        }
+        assertTrue(VerbatimSessionPackageService.ENTRY_PPI_CSV in entryNames)
+        assertTrue(VerbatimSessionPackageService.ENTRY_PRV_WINDOWS_CSV in entryNames)
+        assertTrue(VerbatimSessionPackageService.ENTRY_PRV_ANALYSES_JSON in entryNames)
+        assertTrue(VerbatimSessionPackageService.ENTRY_SESSION_REPORT_PDF in entryNames)
+
+        val res = pdfStubService.importSessionPackageFromStream("local", ByteArrayInputStream(zipBytes))
+        assertTrue(res is SessionPackageImportResult.Imported)
+        val imp = res as SessionPackageImportResult.Imported
+        assertEquals(1, imp.prvAnalysisCount)
+        assertFalse(imp.legacyFormat)
+
+        val restored = repository.observeSession("s-prv-v3").first()!!
+        assertEquals("RESTING_BASELINE_5MIN", restored.summary.sessionProtocol)
+        assertEquals(1, restored.prvAnalyses.size)
+        assertEquals(39.4f, restored.prvAnalyses[0].rmssdMs!!, 1e-3f)
+        assertEquals(SpectralStatus.AVAILABLE, restored.prvAnalyses[0].spectral.status)
+        assertEquals(2, restored.prvAnalyses[0].ppiSeries.size)
+    }
+
     private class InMemoryEncryptedStorage : EncryptedStorageService {
         private val files = linkedMapOf<String, ByteArray>()
 
@@ -282,7 +398,8 @@ class VerbatimSessionPackageServiceTest {
                     finalizationStatus = record.session.finalizationStatus,
                     summaryStatus = record.session.summaryStatus,
                     watchWearerRole = record.session.watchWearerRole,
-                    languageCode = record.session.languageCode
+                    languageCode = record.session.languageCode,
+                    sessionProtocol = record.session.sessionProtocol
                 ),
                 transcript = record.segments.map {
                     SpeechSegment(
@@ -300,7 +417,8 @@ class VerbatimSessionPackageServiceTest {
                     )
                 },
                 divergenceEvents = record.events,
-                skinTemperatureSamples = record.temperatureSamples
+                skinTemperatureSamples = record.temperatureSamples,
+                prvAnalyses = record.prvAnalyses.mapNotNull(PrvEntityMapper::toReport)
             )
             sessions.value = sessions.value + (id to detail)
             return Result.success(true)

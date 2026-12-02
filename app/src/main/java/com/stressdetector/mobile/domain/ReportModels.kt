@@ -13,6 +13,26 @@ data class DailySummary(val total: Int, val stressCount: Int, val normalCount: I
 
 data class WeeklyTrendItem(val dayLabel: String, val total: Int, val stressCount: Int)
 
+enum class PrvHistoryFilter(val label: String) {
+    ALL("Semua"),
+    FIVE_MIN("Sesi 5 Menit"),
+    RESTING_BASELINE("Baseline Istirahat")
+}
+
+data class ComparablePrvSessionPoint(
+    val sessionId: String,
+    val sessionName: String,
+    val startedAtMillis: Long,
+    val sessionProtocol: String,
+    val channel: com.stressdetector.shared.PpgType,
+    val wearerRole: String,
+    val windowSeconds: Int,
+    val meanHrBpm: Float?,
+    val rmssdMs: Float?,
+    val sdnnMs: Float?,
+    val validCoveragePct: Float
+)
+
 data class CalendarDayItem(
     val dateMillis: Long,
     val dayOfMonth: Int,
@@ -56,7 +76,7 @@ object ReportCalculator {
         sessions: List<StressSessionEntity>,
         dayBoundaryProvider: LocalDayBoundaryProvider = defaultDayBoundaryProvider()
     ): List<WeeklyTrendItem> {
-        val format = DateTimeFormatter.ofPattern("EEE", Locale.getDefault())
+        val format = DateTimeFormatter.ofPattern("EEE", Locale("id", "ID"))
         val currentDay = dayBoundaryProvider.dayFor(nowMillis)
         return (6 downTo 0).map { daysAgo ->
             val day = currentDay.minusDays(daysAgo.toLong())

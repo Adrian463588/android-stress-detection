@@ -7,19 +7,51 @@ import org.junit.Test
 
 class AppThemeContrastTest {
     @Test
-    fun actionTextColorsMeetNormalTextContrastAgainstTheirContainers() {
-        assertTrue(contrastRatio(AppPalette.Background, AppPalette.Primary) >= 4.5)
-        assertTrue(contrastRatio(AppPalette.Background, AppPalette.Secondary) >= 4.5)
-        assertTrue(contrastRatio(AppPalette.Background, AppPalette.Error) >= 4.5)
+    fun lightAndDarkTokensMeetWcagContrastGuidelines() {
+        val darkBg = Color(0xFF0B121A)
+        val darkSurface = Color(0xFF151F29)
+        val darkPrimaryContainer = Color(0xFF173F3A)
+        val darkOnPrimaryContainer = Color(0xFFA9EFE0)
 
+        assertTrue(contrastRatio(AppPalette.TextPrimary, darkBg) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.TextPrimary, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.TextSecondary, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.Primary, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.Secondary, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.Error, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(Color(0xFF062620), AppPalette.Primary) >= 4.5)
+        assertTrue(contrastRatio(darkOnPrimaryContainer, darkPrimaryContainer) >= 4.5)
+        assertTrue(contrastRatio(DarkClinicalColors.prv, darkSurface) >= 4.5)
+        assertTrue(contrastRatio(DarkClinicalColors.thermal, darkSurface) >= 4.5)
+
+        val lightBg = Color(0xFFF7F9FA)
         val lightSurface = Color(0xFFFFFFFF)
-        val lightBg = Color(0xFFF8FAFC)
+        val lightPrimary = Color(0xFF087F70)
+        val lightPrimaryContainer = Color(0xFFCFECE7)
+        val lightOnPrimaryContainer = Color(0xFF064E45)
+        val lightTextPrimary = Color(0xFF14242D)
+        val lightTextMuted = Color(0xFF4B5D68)
+
+        assertTrue(contrastRatio(lightTextPrimary, lightBg) >= 4.5)
+        assertTrue(contrastRatio(lightTextPrimary, lightSurface) >= 4.5)
+        assertTrue(contrastRatio(lightTextMuted, lightBg) >= 4.5)
+        assertTrue(contrastRatio(lightTextMuted, lightSurface) >= 4.5)
+        assertTrue(contrastRatio(lightPrimary, lightBg) >= 4.5)
+        assertTrue(contrastRatio(lightPrimary, lightSurface) >= 4.5)
+        assertTrue(contrastRatio(Color(0xFFFFFFFF), lightPrimary) >= 4.5)
+        assertTrue(contrastRatio(lightOnPrimaryContainer, lightPrimaryContainer) >= 4.5)
+
         assertTrue(contrastRatio(LightClinicalColors.physiological, lightSurface) >= 4.5)
         assertTrue(contrastRatio(LightClinicalColors.acoustic, lightSurface) >= 4.5)
+        assertTrue(contrastRatio(LightClinicalColors.prv, lightSurface) >= 4.5)
         assertTrue(contrastRatio(LightClinicalColors.marker, lightSurface) >= 4.5)
+        assertTrue(contrastRatio(LightClinicalColors.thermal, lightSurface) >= 4.5)
         assertTrue(contrastRatio(LightClinicalColors.recording, lightSurface) >= 4.5)
-        assertTrue(contrastRatio(Color(0xFF062019), AppPalette.Primary) >= 4.5)
-        assertTrue(contrastRatio(Color(0xFF0F172A), lightBg) >= 4.5)
+
+        assertTrue(contrastRatio(LightClinicalColors.physiologicalChart, lightSurface) >= 3.0)
+        assertTrue(contrastRatio(LightClinicalColors.acousticChart, lightSurface) >= 3.0)
+        assertTrue(contrastRatio(LightClinicalColors.prvChart, lightSurface) >= 3.0)
+        assertTrue(contrastRatio(LightClinicalColors.thermalChart, lightSurface) >= 3.0)
     }
 
     private fun contrastRatio(foreground: Color, background: Color): Double {

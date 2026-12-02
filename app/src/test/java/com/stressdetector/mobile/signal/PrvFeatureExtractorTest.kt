@@ -68,7 +68,10 @@ class PrvFeatureExtractorTest {
         assertTrue(metrics.isQualityPassed)
         assertTrue(abs((metrics.rmssdMs ?: 0f) - 100f) < 1f)
         assertEquals(100f, metrics.pnn50Pct!!, 0.5f)
-        assertEquals(50f, metrics.sdnnMs!!, 1f)
+        // Sample SDNN (N - 1 = 15): sqrt(16 * 50^2 / 15) = 51.6398 ms
+        assertEquals(51.64f, metrics.sdnnMs!!, 0.1f)
+        assertNotNull(metrics.sd1Ms)
+        assertNotNull(metrics.sd2Ms)
     }
 
     @Test

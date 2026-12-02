@@ -10,10 +10,11 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
+import com.google.android.gms.wearable.Wearable
 import com.samsung.android.service.health.tracking.ConnectionListener
 import com.samsung.android.service.health.tracking.HealthTrackerException
 import com.samsung.android.service.health.tracking.HealthTrackingService
-import com.google.android.gms.wearable.Wearable
 import com.stressdetector.shared.MessagePath
 import com.stressdetector.shared.PpgType
 import com.stressdetector.shared.SessionCommand
@@ -85,7 +86,10 @@ class PpgTrackingService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var sessionState: PpgSessionState? = null
     private var terminalSensorFailure: String? = null
+    private var pendingReplacementStart: PendingStartCommand? = null
     private val stopLifecycle = PpgServiceStopLifecycle()
+
+    private class PendingStartCommand(val commandBytes: ByteArray, val replyNodeId: String?)
 
     private val progressTicker = object : Runnable {
         override fun run() {
@@ -114,34 +118,38 @@ class PpgTrackingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun startTracking(commandBytes: ByteArray?, replyNodeId: String?) {
-        if (sessionState != null) return
+        val decision = resolveWatchStartDecision(sessionState, commandBytes, replyNodeId)
+        when (decision) {
+            is WatchStartDecision.DuplicateActive -> return
+            is WatchStartDecision.ReplaceActive -> {
+                val safeBytes = commandBytes ?: return
+                Log.i(
+                    TAG,
+                    "Superseding Watch session=${sessionState?.sessionId} " +
+                        "with session=${decision.command.sessionId} gen=${decision.command.generation}"
+                )
+                pendingReplacementStart = PendingStartCommand(safeBytes.copyOf(), replyNodeId)
+                stopTracking()
+                return
+            }
+            is WatchStartDecision.Invalid -> {
+                Log.w(TAG, decision.reason)
+                if (sessionState == null) {
+                    startForeground(1, notification("Preparing Green + IR + Red PPG"))
+                    WearTrackingState.message(decision.reason)
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+                return
+            }
+            is WatchStartDecision.Start -> Unit
+        }
+        val command = decision.command
+        val phoneNodeId = decision.phoneNodeId
         terminalSensorFailure = null
         startForeground(1, notification("Preparing Green + IR + Red PPG"))
         if (!hasRequiredWearPermissions(this)) {
             WearTrackingState.setHealthSdkPermissionRequired()
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
-
-        val command = runCatching {
-            commandBytes?.takeIf { it.isNotEmpty() }?.let(SessionCommandCodec::decode)
-                ?: error("missing session command")
-        }.getOrElse { error ->
-            WearTrackingState.message("SESSION_START ignored: ${error.message ?: "invalid command"}")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
-        val phoneNodeId = command.peerNodeId.ifBlank { replyNodeId.orEmpty() }
-        if (phoneNodeId.isBlank() || (replyNodeId != null && phoneNodeId != replyNodeId)) {
-            WearTrackingState.message("SESSION_START phone identity unavailable")
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return
-        }
-        if (command.sessionNonce.isBlank()) {
-            WearTrackingState.message("SESSION_START ignored: missing session identity")
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
@@ -335,15 +343,22 @@ class PpgTrackingService : Service() {
         if (active.mode != WearSessionMode.VERBATIM_AROUSAL || service == null) return
         runCatching {
             val supportedTypes = service.trackingCapability.supportHealthTrackerTypes
-            SamsungSkinTemperatureExtractor.selectSupportedTrackerType(supportedTypes)?.let { trackerType ->
-                val tracker = service.getHealthTracker(trackerType)
-                skinTemperatureListener = SkinTemperatureListener(
-                    tracker = tracker,
-                    sensorHandler = handler,
-                    sessionStartEpochMillis = sessionStartEpochMillis,
-                    onReadings = repository::sendSkinTemperature
-                ).also(SkinTemperatureListener::start)
+            Log.i(TAG, "Watch supported health trackers (${active.mode}): $supportedTypes")
+            val trackerType = SamsungSkinTemperatureExtractor.selectSupportedTrackerType(supportedTypes)
+            if (trackerType == null) {
+                Log.w(TAG, "SKIN_TEMPERATURE_CONTINUOUS unsupported on Watch SDK capability")
+                return@runCatching
             }
+            val tracker = service.getHealthTracker(trackerType)
+            skinTemperatureListener = SkinTemperatureListener(
+                tracker = tracker,
+                sensorHandler = handler,
+                sessionStartEpochMillis = sessionStartEpochMillis,
+                onReadings = repository::sendSkinTemperature,
+                onStatusUpdate = { status -> Log.i(TAG, "SkinTemperature status=$status") }
+            ).also(SkinTemperatureListener::start)
+        }.onFailure { error ->
+            Log.w(TAG, "SkinTemperature setup failed: ${error.message}", error)
         }
     }
 
@@ -355,8 +370,7 @@ class PpgTrackingService : Service() {
             disconnectHealthServiceOnce()
             stopLifecycle.complete()
             sessionState = null
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            finishOrStartReplacement()
         }
     }
 
@@ -474,11 +488,22 @@ class PpgTrackingService : Service() {
         sessionState = null
         terminalSensorFailure = null
         disconnectHealthServiceOnce()
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        finishOrStartReplacement()
+    }
+
+    private fun finishOrStartReplacement() {
+        val replacement = pendingReplacementStart
+        pendingReplacementStart = null
+        if (replacement != null) {
+            startTracking(replacement.commandBytes, replacement.replyNodeId)
+        } else {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     override fun onDestroy() {
+        pendingReplacementStart = null
         repository.stopMotionCollection()
         handler.removeCallbacks(progressTicker)
         val interrupted = sessionState != null && !stopLifecycle.ignoresConnectionEnded
@@ -541,6 +566,7 @@ class PpgTrackingService : Service() {
         .build()
 
     companion object {
+        private const val TAG = "PpgTrackingService"
         private const val CHANNEL_ID = "ppg_tracking"
         const val ACTION_START = "com.stressdetector.wear.START"
         const val ACTION_STOP = "com.stressdetector.wear.STOP"

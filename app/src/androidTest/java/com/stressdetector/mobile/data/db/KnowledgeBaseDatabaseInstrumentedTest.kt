@@ -125,7 +125,10 @@ class KnowledgeBaseDatabaseInstrumentedTest {
                 .name(migDbName)
                 .callback(object : SupportSQLiteOpenHelper.Callback(2) {
                     override fun onCreate(db: SupportSQLiteDatabase) {
-                        db.execSQL("CREATE TABLE IF NOT EXISTS assessment_results (instrumentId TEXT NOT NULL PRIMARY KEY, payloadJson TEXT NOT NULL)")
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS assessment_results (" +
+                                "instrumentId TEXT NOT NULL PRIMARY KEY, payloadJson TEXT NOT NULL)"
+                        )
                     }
 
                     override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
@@ -134,13 +137,17 @@ class KnowledgeBaseDatabaseInstrumentedTest {
         )
         try {
             val db = helper.writableDatabase
-            val legacyJson = """{"resultId":"res-legacy-2","instrumentId":"disc","participantId":"local-participant-01","createdAtMillis":12345,"title":"DISC"}"""
+            val legacyJson = """{"resultId":"res-legacy-2","instrumentId":"disc",""" +
+                """"participantId":"local-participant-01","createdAtMillis":12345,"title":"DISC"}"""
             db.execSQL(
                 "INSERT INTO assessment_results (instrumentId, payloadJson) VALUES (?, ?)",
                 arrayOf<Any>("disc", legacyJson)
             )
             KnowledgeBaseDatabase.MIGRATION_2_3.migrate(db)
-            db.query("SELECT resultId, instrumentId, participantId, createdAtMillis FROM assessment_result_snapshots WHERE resultId='res-legacy-2'")
+            db.query(
+                "SELECT resultId, instrumentId, participantId, createdAtMillis " +
+                    "FROM assessment_result_snapshots WHERE resultId='res-legacy-2'"
+            )
                 .use { cursor ->
                     assertTrue(cursor.moveToFirst())
                     assertEquals("res-legacy-2", cursor.getString(0))

@@ -108,12 +108,14 @@ data class UnifiedSessionUiState(
     val storageState: ModelStorageState = ModelStorageState(),
     val monitorStatus: String = "UNAVAILABLE: not started",
     val watchStatus: String = "Watch belum terhubung",
+    val isReconnectingWatch: Boolean = false,
     val wearConnectionState: WearConnectionState = WearConnectionState(),
     val isPaused: Boolean = false,
     val savedFolderPath: String? = null,
     val playbackFilePath: String? = null,
     val isFinalizing: Boolean = false,
     val selectedLanguage: String = "id",
+    val selectedProtocol: String = "COUNSELING",
     val lastMonitorSummary: LiveMonitorStopSummary? = null,
     val sessionHistory: List<VerbatimSessionSummary> = emptyList(),
     val isSessionHistoryLoading: Boolean = true,
@@ -329,6 +331,13 @@ class UnifiedSessionViewModel(
     private var pendingZipExportSummaryText: String? = null
     private var pendingResearchExport: VerbatimSessionDetail? = null
     private var pendingTemperatureCsvExport: VerbatimSessionDetail? = null
+    private var pendingPpiCsvExport: List<com.stressdetector.mobile.signal.DetailedPrvReport>? = null
+    private var pendingPrvWindowsCsvExport: List<com.stressdetector.mobile.signal.DetailedPrvReport>? = null
+    private var pendingPdfReportExport: Triple<
+        VerbatimSessionDetail,
+        com.stressdetector.shared.PpgType?,
+        com.stressdetector.mobile.signal.PrvWindowKind?
+        >? = null
     private val cueAnalyzer = VerbatimCueAnalyzer()
     private val cueCache = object : LinkedHashMap<String, VerbatimCueAnalysis>(CUE_CACHE_INIT_CAP, CUE_CACHE_LOAD_FACTOR, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, VerbatimCueAnalysis>?): Boolean = size > MAX_CUE_CACHE_SIZE
@@ -444,7 +453,25 @@ class UnifiedSessionViewModel(
 
         viewModelScope.launch {
             unifiedSessionEngine.finalizationStage.collect { stage ->
-                _uiState.update { current -> current.copy(finalizationStage = stage) }
+                val stoppingStage = stage in setOf(
+                    com.stressdetector.mobile.domain.engine.SessionFinalizationStage.STOP_REQUESTED,
+                    com.stressdetector.mobile.domain.engine.SessionFinalizationStage.AUDIO_DRAINING,
+                    com.stressdetector.mobile.domain.engine.SessionFinalizationStage.PPG_DRAINING,
+                    com.stressdetector.mobile.domain.engine.SessionFinalizationStage.SNAPSHOT_CAPTURED,
+                    com.stressdetector.mobile.domain.engine.SessionFinalizationStage.PERSISTING
+                )
+                if (stoppingStage) stopTimer()
+                _uiState.update { current ->
+                    if (stoppingStage && current.isSessionActive) {
+                        current.copy(
+                            finalizationStage = stage,
+                            isFinalizing = true,
+                            sessionCommandState = SessionCommandState.Stopping
+                        )
+                    } else {
+                        current.copy(finalizationStage = stage)
+                    }
+                }
             }
         }
 
@@ -884,6 +911,7 @@ class UnifiedSessionViewModel(
             putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_MONITORING_ENABLED, usePpg)
             putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_SESSION_NAME, name)
             putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_SESSION_LANGUAGE, _uiState.value.selectedLanguage)
+            putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_SESSION_PROTOCOL, _uiState.value.selectedProtocol)
             putExtra(
                 com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_WATCH_WEARER_ROLE,
                 _uiState.value.watchWearerRole.name
@@ -943,9 +971,48 @@ class UnifiedSessionViewModel(
         }
     }
 
+    /** Reconnects Galaxy Watch to the active session without interrupting audio recording. */
+    fun reconnectWatch() {
+        val activeSessionId = unifiedSessionEngine.activeSessionId() ?: return
+        if (!_uiState.value.isSessionActive || _uiState.value.isReconnectingWatch) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isReconnectingWatch = true, error = null) }
+            try {
+                wearConnectionRepository?.waitForReachable(applicationContext)
+                val consent = grantSessionConsent(activeSessionId, ConsentScope.LIVE_MONITORING)
+                val role = _uiState.value.watchWearerRole
+                    .takeUnless { it == WatchWearerRole.UNSPECIFIED }
+                    ?.name
+                    ?: WatchWearerRole.CLIENT.name
+                val result = unifiedSessionEngine.reconnectWatch(consent, role)
+                result.exceptionOrNull()?.let { failure ->
+                    _effects.emit(
+                        UnifiedSessionEffect.ShowToast(
+                            failure.message ?: "Watch belum dapat dihubungkan. Buka aplikasi di Watch lalu coba lagi."
+                        )
+                    )
+                }
+            } catch (error: Exception) {
+                _effects.emit(
+                    UnifiedSessionEffect.ShowToast(
+                        error.message ?: "Watch belum dapat dihubungkan. Buka aplikasi di Watch lalu coba lagi."
+                    )
+                )
+            } finally {
+                _uiState.update { it.copy(isReconnectingWatch = false) }
+            }
+        }
+    }
+
     fun setSessionLanguage(languageCode: String) {
         if (languageCode == "id" || languageCode == "en") {
             _uiState.update { it.copy(selectedLanguage = languageCode) }
+        }
+    }
+
+    fun setSessionProtocol(protocol: String) {
+        if (protocol == "COUNSELING" || protocol == "RESTING_BASELINE_5MIN") {
+            _uiState.update { it.copy(selectedProtocol = protocol) }
         }
     }
 
@@ -1596,17 +1663,152 @@ class UnifiedSessionViewModel(
                             "Tidak dapat membuka tujuan berkas CSV."
                         }
                         stream.use { out ->
+                            val mergedPrv = stateSnapshot.liveBiosignal.monitor.latestPrvByChannel.toMutableMap()
+                            frozen.prvAnalyses
+                                .groupBy { it.channel }
+                                .forEach { (channel, list) ->
+                                    if (channel !in mergedPrv) {
+                                        val best = list.firstOrNull {
+                                            it.windowKind == com.stressdetector.mobile.signal.PrvWindowKind.RESTING_300S
+                                        } ?: list.firstOrNull {
+                                            it.windowKind == com.stressdetector.mobile.signal.PrvWindowKind.STANDARD_300S
+                                        } ?: list.firstOrNull()
+                                        best?.let {
+                                            mergedPrv[channel] = com.stressdetector.mobile.signal.ClinicalPrvAnalyzer
+                                                .toPrvMetrics(it)
+                                        }
+                                    }
+                                }
                             com.stressdetector.mobile.domain.engine.VerbatimResearchExporter.writeCsv(
                                 output = out,
                                 summary = frozen.summary,
                                 events = frozen.divergenceEvents,
-                                prvByChannel = stateSnapshot.liveBiosignal.monitor.latestPrvByChannel
+                                prvByChannel = mergedPrv
                             )
                         }
                         _effects.emit(UnifiedSessionEffect.ShowToast("Data riset teranonimisasi (CSV) berhasil diekspor."))
                     }.onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error
                         _uiState.update { it.copy(error = error.message ?: "Ekspor riset CSV gagal.") }
+                    }
+                } finally {
+                    _uiState.update { it.copy(isExporting = false) }
+                }
+            }
+        }
+    }
+
+    fun preparePpiCsvExport(): String? {
+        val state = _uiState.value
+        val detail = state.selectedSession
+        val reports = detail?.prvAnalyses?.takeIf { it.isNotEmpty() }
+            ?: state.liveBiosignal.monitor.detailedPrvByChannel.values.toList()
+        if (detail == null || reports.isEmpty() || !VerbatimWorkspace(state).canMutateArchive) {
+            _uiState.update { it.copy(error = "Data interval PPI belum tersedia pada sesi ini.") }
+            return null
+        }
+        pendingPpiCsvExport = reports
+        return "ppi_${detail.summary.sessionId.take(RESEARCH_FILE_PREFIX_LEN)}.csv"
+    }
+
+    fun exportPpiCsv(destination: android.net.Uri?) {
+        val frozen = pendingPpiCsvExport
+        pendingPpiCsvExport = null
+        if (destination == null || frozen == null) return
+        exportPrvStream(
+            destination = destination,
+            openError = "Tidak dapat membuka tujuan berkas PPI CSV.",
+            successToast = "Deret interval PPI (CSV) berhasil diekspor.",
+            failMsg = "Ekspor PPI CSV gagal."
+        ) { out ->
+            com.stressdetector.mobile.domain.engine.VerbatimResearchExporter.writePpiCsv(out, frozen)
+        }
+    }
+
+    fun preparePrvWindowsCsvExport(): String? {
+        val state = _uiState.value
+        val detail = state.selectedSession
+        val reports = detail?.prvAnalyses?.takeIf { it.isNotEmpty() }
+            ?: state.liveBiosignal.monitor.detailedPrvByChannel.values.toList()
+        if (detail == null || reports.isEmpty() || !VerbatimWorkspace(state).canMutateArchive) {
+            _uiState.update { it.copy(error = "Ringkasan PRV per jendela belum tersedia pada sesi ini.") }
+            return null
+        }
+        pendingPrvWindowsCsvExport = reports
+        return "prv_windows_${detail.summary.sessionId.take(RESEARCH_FILE_PREFIX_LEN)}.csv"
+    }
+
+    fun exportPrvWindowsCsv(destination: android.net.Uri?) {
+        val frozen = pendingPrvWindowsCsvExport
+        pendingPrvWindowsCsvExport = null
+        if (destination == null || frozen == null) return
+        exportPrvStream(
+            destination = destination,
+            openError = "Tidak dapat membuka tujuan berkas PRV windows CSV.",
+            successToast = "Ringkasan PRV per jendela (CSV) berhasil diekspor.",
+            failMsg = "Ekspor PRV windows CSV gagal."
+        ) { out ->
+            com.stressdetector.mobile.domain.engine.VerbatimResearchExporter.writePrvWindowsCsv(out, frozen)
+        }
+    }
+
+    fun preparePdfReportExport(
+        preferredChannel: com.stressdetector.shared.PpgType? = null,
+        selectedWindowKind: com.stressdetector.mobile.signal.PrvWindowKind? = null
+    ): String? {
+        val state = _uiState.value
+        val detail = state.selectedSession
+        if (!VerbatimWorkspace(state).canMutateArchive || detail == null) {
+            _uiState.update { it.copy(error = "Pilih sesi selesai untuk mengekspor laporan PDF.") }
+            return null
+        }
+        pendingPdfReportExport = Triple(detail, preferredChannel, selectedWindowKind)
+        return exportFileName(detail.summary.sessionName, "pdf")
+    }
+
+    fun exportPdfReport(destination: android.net.Uri?) {
+        val frozen = pendingPdfReportExport
+        pendingPdfReportExport = null
+        if (destination == null || frozen == null) return
+        exportPrvStream(
+            destination = destination,
+            openError = "Tidak dapat membuka tujuan berkas PDF.",
+            successToast = "Laporan ringkas sesi & PRV (PDF) berhasil diekspor.",
+            failMsg = "Ekspor laporan PDF gagal."
+        ) { out ->
+            com.stressdetector.mobile.domain.engine.VerbatimPdfReportExporter.exportToStream(
+                detail = frozen.first,
+                preferredChannel = frozen.second,
+                selectedWindowKind = frozen.third,
+                output = out
+            )
+        }
+    }
+
+    private fun exportPrvStream(
+        destination: android.net.Uri,
+        openError: String,
+        successToast: String,
+        failMsg: String,
+        writer: (java.io.OutputStream) -> Unit
+    ) {
+        if (!VerbatimWorkspace(_uiState.value).canManageStoredSessions) {
+            _uiState.update { it.copy(error = "Selesaikan operasi sesi aktif sebelum ekspor.") }
+            return
+        }
+        _uiState.update { it.copy(isExporting = true, error = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            actionGate.run(ACTION_SESSION_EXPORT) {
+                try {
+                    runCatching {
+                        val stream = checkNotNull(applicationContext.contentResolver.openOutputStream(destination)) {
+                            openError
+                        }
+                        stream.use(writer)
+                        _effects.emit(UnifiedSessionEffect.ShowToast(successToast))
+                    }.onFailure { error ->
+                        if (error is kotlinx.coroutines.CancellationException) throw error
+                        _uiState.update { it.copy(error = error.message ?: failMsg) }
                     }
                 } finally {
                     _uiState.update { it.copy(isExporting = false) }
@@ -1736,6 +1938,7 @@ class UnifiedSessionViewModel(
     }
 
     private fun sendSessionAction(action: String) {
+        val activeSessionId = unifiedSessionEngine.activeSessionId()
         try {
             val intent = android.content.Intent(
                 applicationContext,
@@ -1743,15 +1946,48 @@ class UnifiedSessionViewModel(
             ).apply {
                 this.action = action
                 putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_COMMAND_ID, UUID.randomUUID().toString())
+                if (!activeSessionId.isNullOrBlank()) {
+                    putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_SESSION_ID, activeSessionId)
+                }
             }
             applicationContext.startService(intent)
         } catch (e: Exception) {
-            _uiState.update {
-                it.copy(
-                    sessionCommandState = SessionCommandState.Error(e.message ?: "Perintah sesi gagal dikirim."),
-                    isFinalizing = false,
-                    error = e.message ?: "Perintah sesi gagal dikirim."
-                )
+            if (action == com.stressdetector.mobile.service.UnifiedSessionService.ACTION_STOP_SESSION) {
+                viewModelScope.launch {
+                    try {
+                        unifiedSessionEngine.stopSession()
+                    } catch (stopError: Exception) {
+                        _uiState.update {
+                            it.copy(
+                                sessionCommandState = SessionCommandState.Error(
+                                    stopError.message ?: "Sesi tidak dapat dihentikan."
+                                ),
+                                isFinalizing = false,
+                                error = stopError.message ?: "Sesi tidak dapat dihentikan."
+                            )
+                        }
+                    } finally {
+                        runCatching {
+                            applicationContext.stopService(
+                                android.content.Intent(
+                                    applicationContext,
+                                    com.stressdetector.mobile.service.UnifiedSessionService::class.java
+                                )
+                            )
+                        }
+                        applicationContext
+                            .getSystemService(android.app.NotificationManager::class.java)
+                            ?.cancel(com.stressdetector.mobile.service.UnifiedSessionService.NOTIFICATION_ID)
+                    }
+                }
+            } else {
+                _uiState.update {
+                    it.copy(
+                        sessionCommandState = SessionCommandState.Error(e.message ?: "Perintah sesi gagal dikirim."),
+                        isFinalizing = false,
+                        error = e.message ?: "Perintah sesi gagal dikirim."
+                    )
+                }
             }
         }
     }

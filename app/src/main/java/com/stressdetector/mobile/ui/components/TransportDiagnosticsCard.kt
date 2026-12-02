@@ -130,7 +130,7 @@ private fun transportCardHeader(state: TransportUiState, expanded: Boolean) {
         StatusDot(color = statusColor)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Transport",
+                text = "Status koneksi",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

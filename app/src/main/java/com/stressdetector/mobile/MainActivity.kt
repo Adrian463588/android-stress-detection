@@ -25,10 +25,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -43,6 +45,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -90,7 +93,6 @@ import com.stressdetector.mobile.navigation.BackNavigationAction
 import com.stressdetector.mobile.navigation.BackNavigationPolicy
 import com.stressdetector.mobile.ui.APP_DESTINATIONS
 import com.stressdetector.mobile.ui.AppBottomNavigation
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
 import com.stressdetector.mobile.ui.DualPpgChartSection
 import com.stressdetector.mobile.ui.LocalAppMotion
@@ -99,7 +101,9 @@ import com.stressdetector.mobile.ui.MonitoringScreen
 import com.stressdetector.mobile.ui.PremiumCard
 import com.stressdetector.mobile.ui.Screen
 import com.stressdetector.mobile.ui.StressDetectorTheme
+import com.stressdetector.mobile.ui.clinicalColors
 import com.stressdetector.mobile.ui.home.HomeEvent
+import com.stressdetector.mobile.ui.home.HomeLatestSessionSection
 import com.stressdetector.mobile.ui.home.HomeSessionStatusCard
 import com.stressdetector.mobile.ui.home.HomeUiState
 import com.stressdetector.mobile.ui.home.PermissionGateCard
@@ -117,6 +121,7 @@ import com.stressdetector.mobile.ui.screens.CounselorPersonaScreen
 import com.stressdetector.mobile.ui.screens.DocumentLibraryScreen
 import com.stressdetector.mobile.ui.screens.HistoryDetailScreen
 import com.stressdetector.mobile.ui.screens.ProfileScreen
+import com.stressdetector.mobile.ui.tabular
 import com.stressdetector.mobile.ui.viewmodels.AiReminderViewModel
 import com.stressdetector.mobile.ui.viewmodels.AssessmentViewModel
 import com.stressdetector.mobile.ui.viewmodels.CounselorPersonaViewModel
@@ -132,16 +137,12 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-// ─── Semantic compatibility aliases ─────────────────────────────────────────
-// The palette lives in AppTheme.kt; these aliases keep legacy screen helpers readable.
-private val NeonEmerald = AppPalette.Primary
-private val OceanBlue = AppPalette.Secondary
-private val CharcoalSlate = AppPalette.Surface
-private val TextPrimary = AppPalette.TextPrimary
-private val TextSecondary = AppPalette.TextSecondary
-private val AlertRed = AppPalette.Error
-private val WarnAmber = AppPalette.Warning
+
 private const val STRESS_MODEL_WINDOW_SECONDS = 180
+private const val HISTORY_TREND_BAR_MAX_HEIGHT_DP = 44
+private const val TREND_BAR_WIDTH_FRACTION = 0.55f
+private const val TREND_BAR_MIN_HEIGHT_DP = 6f
+private const val TREND_BAR_EMPTY_HEIGHT_DP = 3
 
 // ─── Activity ─────────────────────────────────────────────────────────────────
 
@@ -580,7 +581,12 @@ private fun StressDetectorApp(
                                                 windowSizeClass = windowSizeClass
                                             ),
                                             onOpenPermissionSheet = onOpenPermissionSheet,
-                                            onNavigateToProfile = { navigateToRoot(Screen.Profile) }
+                                            onNavigateToProfile = { navigateToRoot(Screen.Profile) },
+                                            onSessionSelected = { sessionId ->
+                                                navController.navigate(Screen.HistoryDetail.createRoute(sessionId)) {
+                                                    launchSingleTop = true
+                                                }
+                                            }
                                         )
                                     },
                                     historyScreen = {
@@ -744,9 +750,16 @@ private fun AppBottomNav(selectedDestination: Screen?, onSelect: (Screen) -> Uni
 @Composable
 @Suppress("FunctionNaming")
 private fun AppNavigationRail(selectedDestination: Screen?, onSelect: (Screen) -> Unit) {
+    val railColors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    )
     NavigationRail(
         modifier = Modifier.fillMaxHeight(),
-        containerColor = CharcoalSlate
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         APP_DESTINATIONS.forEach { destination ->
             NavigationRailItem(
@@ -760,13 +773,14 @@ private fun AppNavigationRail(selectedDestination: Screen?, onSelect: (Screen) -
                 },
                 selected = selectedDestination == destination,
                 onClick = { onSelect(destination) },
+                colors = railColors,
                 icon = {
                     androidx.compose.material3.Icon(
                         destination.icon,
                         contentDescription = destination.label
                     )
                 },
-                label = { Text(destination.label, fontSize = 11.sp, maxLines = 1) },
+                label = { Text(destination.label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
                 alwaysShowLabel = true
             )
         }
@@ -776,7 +790,13 @@ private fun AppNavigationRail(selectedDestination: Screen?, onSelect: (Screen) -
 // ─── Session Tab ──────────────────────────────────────────────────────────────
 
 @Composable
-private fun sessionTab(viewModel: StressViewModel, config: SessionUi, onOpenPermissionSheet: () -> Unit, onNavigateToProfile: () -> Unit) {
+private fun sessionTab(
+    viewModel: StressViewModel,
+    config: SessionUi,
+    onOpenPermissionSheet: () -> Unit,
+    onNavigateToProfile: () -> Unit,
+    onSessionSelected: (String) -> Unit
+) {
     val homeState = HomeUiState.from(config.state, config.permissionStatus)
     val horizontalPadding = when (config.windowSizeClass) {
         WindowWidthSizeClass.Expanded -> AppSpacing.Large
@@ -807,6 +827,15 @@ private fun sessionTab(viewModel: StressViewModel, config: SessionUi, onOpenPerm
             }
         }
 
+        config.state.history.firstOrNull()?.let { latest ->
+            item {
+                HomeLatestSessionSection(
+                    session = latest,
+                    onOpenSession = onSessionSelected
+                )
+            }
+        }
+
         if (config.state.hasChartData()) {
             item {
                 sessionCharts(config.state, config.windowSizeClass != WindowWidthSizeClass.Compact)
@@ -819,16 +848,25 @@ private data class SessionUi(val state: MobileUiState, val permissionStatus: Per
 
 @Composable
 private fun sessionHeader() {
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+    Column(
+        modifier = Modifier.padding(bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
         Text(
-            text = "Clinical Companion",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = TextPrimary
+            text = "Home",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Spacer(Modifier.height(AppSpacing.Micro))
+        Text(
+            text = "Pengukuran stres",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Live Stress Monitoring",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
+            text = "Pantau respons fisiologis Anda.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -877,10 +915,8 @@ private fun modelWindowStatus(availability: PredictionAvailability.WarmingUp): S
     val seconds = ((availability.currentSamples.toFloat() / required.toFloat()) * STRESS_MODEL_WINDOW_SECONDS)
         .toInt()
         .coerceIn(0, STRESS_MODEL_WINDOW_SECONDS)
-    return "model window $seconds/$STRESS_MODEL_WINDOW_SECONDS}s"
+    return "jendela $seconds/$STRESS_MODEL_WINDOW_SECONDS d"
 }
-
-// ─── Session Progress Card ────────────────────────────────────────────────────
 
 // ─── Report Tab ───────────────────────────────────────────────────────────────
 
@@ -901,32 +937,29 @@ private fun reportTab(
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            reportHeader()
-        }
-
-        item { CalendarCard(state = state, viewModel = viewModel) }
-
+        item { reportHeader() }
         item { selectedDaySummaryCard(state) }
-
         item { weeklyTrendCard(state) }
-
+        item {
+            com.stressdetector.mobile.ui.screens.ComparablePrvTrendSection(state, viewModel)
+        }
         item { sessionHistoryCard(state, onSessionSelected) }
+        item { CalendarCard(state = state, viewModel = viewModel) }
     }
 }
 
 @Composable
 private fun reportHeader() {
-    Column(modifier = Modifier.padding(bottom = 4.dp)) {
+    Column(modifier = Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
-            text = "Session History",
-            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-            color = TextPrimary
+            text = "Riwayat",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground
         )
         Text(
-            text = "Past recordings and trends",
-            style = MaterialTheme.typography.bodySmall,
-            color = TextSecondary
+            text = "Rekaman sesi dan tren pengukuran",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -935,33 +968,109 @@ private fun reportHeader() {
 private fun selectedDaySummaryCard(state: MobileUiState) {
     PremiumCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "SELECTED DAY",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = NeonEmerald
-            )
-            Text(formatDate(state.selectedReportDateMillis), color = TextPrimary, fontWeight = FontWeight.SemiBold)
-            MetricRow("Total Sessions", "${state.selectedDaySummary.total}")
-            MetricRow("Stress", "${state.selectedDaySummary.stressCount}")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Ringkasan hari",
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    formatDate(state.selectedReportDateMillis),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            MetricRow("Total sesi", "${state.selectedDaySummary.total}")
+            MetricRow("Stres", "${state.selectedDaySummary.stressCount}")
             MetricRow("Normal", "${state.selectedDaySummary.normalCount}")
-            MetricRow("Stress Rate", "${"%.0f".format(state.selectedDaySummary.stressRate * 100)}%")
+            MetricRow("Rasio stres", "${"%.0f".format(state.selectedDaySummary.stressRate * 100)}%")
         }
     }
 }
 
 @Composable
 private fun weeklyTrendCard(state: MobileUiState) {
+    val maxTotal = state.weeklyTrend.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
     PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                "WEEKLY TREND",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = OceanBlue
+                "Tren mingguan",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
             )
-            state.weeklyTrend.forEach { item ->
-                MetricRow(item.dayLabel, "${item.stressCount}/${item.total} stress")
+            if (state.weeklyTrend.isEmpty()) {
+                Text(
+                    "Belum ada data mingguan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    state.weeklyTrend.forEach { item ->
+                        WeeklyTrendDayBar(
+                            dayLabel = item.dayLabel,
+                            total = item.total,
+                            stressCount = item.stressCount,
+                            maxTotal = maxTotal,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun WeeklyTrendDayBar(dayLabel: String, total: Int, stressCount: Int, maxTotal: Int, modifier: Modifier = Modifier) {
+    val clinical = MaterialTheme.clinicalColors
+    val ratio = total.toFloat() / maxTotal.toFloat()
+    val normalCount = (total - stressCount).coerceAtLeast(0)
+    val barColor = if (stressCount > normalCount) MaterialTheme.colorScheme.error else clinical.physiologicalChart
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HISTORY_TREND_BAR_MAX_HEIGHT_DP.dp),
+            contentAlignment = Alignment.BottomCenter
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(TREND_BAR_WIDTH_FRACTION)
+                    .height(
+                        if (total > 0) {
+                            (HISTORY_TREND_BAR_MAX_HEIGHT_DP * ratio).coerceAtLeast(TREND_BAR_MIN_HEIGHT_DP).dp
+                        } else {
+                            TREND_BAR_EMPTY_HEIGHT_DP.dp
+                        }
+                    )
+                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .background(if (total > 0) barColor else MaterialTheme.colorScheme.surfaceVariant)
+            )
+        }
+        Text(
+            text = dayLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+        Text(
+            text = if (total > 0) "$stressCount/$total" else "—",
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            color = if (total > 0) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -970,12 +1079,16 @@ private fun sessionHistoryCard(state: MobileUiState, onSessionSelected: (String)
     PremiumCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                "SESSION HISTORY",
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                color = TextPrimary
+                "Daftar sesi",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface
             )
             if (state.selectedDayHistory.isEmpty()) {
-                Text("No sessions recorded for this day.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    "Belum ada sesi pada tanggal ini.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
             } else {
                 state.selectedDayHistory.forEach { session ->
                     HistoryRow(session = session, onClick = { onSessionSelected(session.sessionId) })
@@ -1003,8 +1116,8 @@ private fun CalendarCard(state: MobileUiState, viewModel: StressViewModel) {
                 }
                 Text(
                     formatMonth(state.reportMonthMillis),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = TextPrimary
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 androidx.compose.material3.IconButton(onClick = {
                     viewModel.changeReportMonth(1)
@@ -1014,16 +1127,19 @@ private fun CalendarCard(state: MobileUiState, viewModel: StressViewModel) {
             }
             Button(
                 onClick = viewModel::selectToday,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = NeonEmerald.copy(alpha = 0.15f), contentColor = NeonEmerald)
-            ) { Text("Today") }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            ) { Text("Hari ini") }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa").forEach { label ->
+                listOf("Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab").forEach { label ->
                     Text(
                         label,
                         modifier = Modifier.weight(1f),
                         textAlign = TextAlign.Center,
-                        color = TextSecondary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.labelSmall
                     )
                 }
@@ -1046,19 +1162,20 @@ private fun CalendarCard(state: MobileUiState, viewModel: StressViewModel) {
 
 @Composable
 private fun CalendarDayCell(day: CalendarDayItem, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val clinical = MaterialTheme.clinicalColors
     val bgColor = when {
-        selected -> NeonEmerald
+        selected -> MaterialTheme.colorScheme.primary
         else -> Color.Transparent
     }
     val textColor = when {
-        selected -> Color.White
-        !day.inCurrentMonth -> TextSecondary.copy(alpha = 0.4f)
-        else -> TextPrimary
+        selected -> MaterialTheme.colorScheme.onPrimary
+        !day.inCurrentMonth -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+        else -> MaterialTheme.colorScheme.onSurface
     }
     Column(
         modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
             .clickable(
                 role = Role.Button,
@@ -1073,12 +1190,17 @@ private fun CalendarDayCell(day: CalendarDayItem, selected: Boolean, onClick: ()
             .padding(vertical = 6.dp, horizontal = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text("${day.dayOfMonth}", color = textColor, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+        Text(
+            "${day.dayOfMonth}",
+            color = textColor,
+            style = MaterialTheme.typography.bodySmall.tabular(),
+            fontWeight = FontWeight.Medium
+        )
         if (day.total > 0) {
             Text(
                 "${day.stressCount}/${day.total}",
-                color = if (selected) Color.White.copy(alpha = 0.8f) else WarnAmber,
-                style = MaterialTheme.typography.labelSmall
+                color = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f) else clinical.marker,
+                style = MaterialTheme.typography.labelSmall.tabular()
             )
         }
     }
@@ -1088,41 +1210,63 @@ private fun CalendarDayCell(day: CalendarDayItem, selected: Boolean, onClick: ()
 
 @Composable
 private fun HistoryRow(session: StressSessionEntity, onClick: () -> Unit) {
+    val clinical = MaterialTheme.clinicalColors
     val status = HistoryStatusMapper.map(
         finalLabel = session.finalLabel,
         errorReason = session.errorReason,
         reportStatus = null,
         transportIncomplete = session.transportIncomplete
     )
-    val (statusLabel, accent) = when (status) {
-        HistoryResultStatus.STRESS -> "Stress" to AlertRed
-        HistoryResultStatus.NORMAL -> "Normal" to NeonEmerald
-        HistoryResultStatus.INVALID -> "Tidak valid" to Color(0xFF94A3B8)
+    val (statusLabel, accent, containerColor) = when (status) {
+        HistoryResultStatus.STRESS -> Triple(
+            "Stres",
+            MaterialTheme.colorScheme.error,
+            MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
+        )
+        HistoryResultStatus.NORMAL -> Triple(
+            "Normal",
+            clinical.physiological,
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        )
+        HistoryResultStatus.INVALID -> Triple(
+            "Tidak valid",
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.surfaceVariant
+        )
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(accent.copy(alpha = 0.08f))
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor)
+            .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = "Buka laporan sesi ${session.sessionId}" }
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(session.formatTime(), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-        Text(statusLabel, color = accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            session.formatTime(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall.tabular()
+        )
+        Text(
+            statusLabel,
+            color = accent,
+            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.bodyMedium
+        )
     }
 }
 
 // ─── Format Helpers ───────────────────────────────────────────────────────────
 
-private fun StressSessionEntity.formatTime(): String = SimpleDateFormat("dd MMM HH:mm", Locale.getDefault()).format(Date(endedAtMillis))
+private fun StressSessionEntity.formatTime(): String = SimpleDateFormat("dd MMM HH:mm", Locale("id", "ID")).format(Date(endedAtMillis))
 
-private fun formatDate(timeMillis: Long): String = SimpleDateFormat("EEE, dd MMM yyyy", Locale.getDefault()).format(Date(timeMillis))
+private fun formatDate(timeMillis: Long): String = SimpleDateFormat("EEE, dd MMM yyyy", Locale("id", "ID")).format(Date(timeMillis))
 
-private fun formatMonth(timeMillis: Long): String = SimpleDateFormat("MMMM yyyy", Locale.getDefault()).format(Date(timeMillis))
+private fun formatMonth(timeMillis: Long): String = SimpleDateFormat("MMMM yyyy", Locale("id", "ID")).format(Date(timeMillis))
 
 private fun sameDay(left: Long, right: Long): Boolean {
     val a = Calendar.getInstance().apply { timeInMillis = left }

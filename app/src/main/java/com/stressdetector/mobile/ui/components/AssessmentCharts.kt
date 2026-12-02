@@ -49,17 +49,18 @@ import com.stressdetector.mobile.domain.assessment.ProjectiveDrawingTelemetry
 import com.stressdetector.mobile.domain.assessment.RadarAxisDatum
 import com.stressdetector.mobile.domain.assessment.ScaleBarDatum
 import com.stressdetector.mobile.domain.assessment.WarteggBoxDraft
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
+import com.stressdetector.mobile.ui.clinicalColors
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val ChartSeriesColors = listOf(
-    AppPalette.Primary,
-    AppPalette.Secondary,
-    AppPalette.Warning
+@Composable
+private fun chartSeriesColors(): List<Color> = listOf(
+    MaterialTheme.clinicalColors.physiologicalChart,
+    MaterialTheme.clinicalColors.acousticChart,
+    MaterialTheme.clinicalColors.thermalChart
 )
 
 @Composable
@@ -110,8 +111,8 @@ fun AssessmentVisualizationCard(
                         model.dominantProfileCode?.let { code ->
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = AppPalette.Primary.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, AppPalette.Primary.copy(alpha = 0.4f)),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Column(Modifier.padding(AppSpacing.Small)) {
@@ -120,7 +121,7 @@ fun AssessmentVisualizationCard(
                                         text = code,
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
-                                        color = AppPalette.Primary
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
@@ -166,11 +167,13 @@ private fun DiscProfileLineChart(model: AssessmentVisualizationModel.DiscProfile
             modifier = Modifier.padding(AppSpacing.Small),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)
         ) {
+            val seriesColors = chartSeriesColors()
+            val gridLineColor = MaterialTheme.colorScheme.outlineVariant
             Text(
                 text = model.primarySummary,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
-                color = AppPalette.Primary
+                color = MaterialTheme.colorScheme.primary
             )
 
             val allVals = model.series.flatMap { it.values }
@@ -207,7 +210,7 @@ private fun DiscProfileLineChart(model: AssessmentVisualizationModel.DiscProfile
                     listOf(0f, 0.5f, 1f).forEach { ratio ->
                         val y = padV + chartH * ratio
                         drawLine(
-                            color = Color.White.copy(alpha = 0.14f),
+                            color = gridLineColor,
                             start = Offset(padH, y),
                             end = Offset(padH + chartW, y),
                             strokeWidth = 1.5f
@@ -215,7 +218,7 @@ private fun DiscProfileLineChart(model: AssessmentVisualizationModel.DiscProfile
                     }
 
                     model.series.forEachIndexed { idx, series ->
-                        val color = ChartSeriesColors[idx % ChartSeriesColors.size]
+                        val color = seriesColors[idx % seriesColors.size]
                         val effect = when (series.lineStyle) {
                             ChartLineStyle.SOLID -> null
                             ChartLineStyle.DASHED -> PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
@@ -265,7 +268,7 @@ private fun DiscProfileLineChart(model: AssessmentVisualizationModel.DiscProfile
                         Box(
                             modifier = Modifier
                                 .size(10.dp)
-                                .background(ChartSeriesColors[idx % ChartSeriesColors.size], RoundedCornerShape(3.dp))
+                                .background(seriesColors[idx % seriesColors.size], RoundedCornerShape(3.dp))
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
@@ -289,7 +292,11 @@ private fun MmpiClinicalProfileChart(model: AssessmentVisualizationModel.MmpiCli
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
             border = BorderStroke(
                 1.dp,
-                if (model.validityVerified) AppPalette.Primary.copy(alpha = 0.5f) else AppPalette.Warning.copy(alpha = 0.6f)
+                if (model.validityVerified) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.clinicalColors.marker.copy(alpha = 0.6f)
+                }
             ),
             modifier = Modifier.fillMaxWidth()
         ) {
@@ -298,13 +305,15 @@ private fun MmpiClinicalProfileChart(model: AssessmentVisualizationModel.MmpiCli
                     "Pemeriksaan Skala Validitas (${model.editionLabel})",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (model.validityVerified) AppPalette.Primary else AppPalette.Warning
+                    color = if (model.validityVerified) MaterialTheme.colorScheme.primary else MaterialTheme.clinicalColors.marker
                 )
                 HorizontalScaleBarChart(bars = model.validityScales)
             }
         }
 
         if (model.clinicalScales.isNotEmpty()) {
+            val markerColor = MaterialTheme.clinicalColors.marker
+            val chartPrimary = MaterialTheme.clinicalColors.physiologicalChart
             val minY = model.clinicalMin
             val maxY = model.clinicalMax.coerceAtLeast(minY + 10.0)
             val spanY = maxY - minY
@@ -342,12 +351,12 @@ private fun MmpiClinicalProfileChart(model: AssessmentVisualizationModel.MmpiCli
                                 val refFrac = ((refVal - minY) / spanY).toFloat().coerceIn(0f, 1f)
                                 val refY = padV + chartH * (1f - refFrac)
                                 drawRect(
-                                    color = AppPalette.Warning.copy(alpha = 0.10f),
+                                    color = markerColor.copy(alpha = 0.10f),
                                     topLeft = Offset(padH, padV),
                                     size = Size(chartW, (refY - padV).coerceAtLeast(0f))
                                 )
                                 drawLine(
-                                    color = AppPalette.Warning,
+                                    color = markerColor,
                                     start = Offset(padH, refY),
                                     end = Offset(padH + chartW, refY),
                                     strokeWidth = 3f,
@@ -369,14 +378,14 @@ private fun MmpiClinicalProfileChart(model: AssessmentVisualizationModel.MmpiCli
                                     moveTo(pts.first().x, pts.first().y)
                                     pts.drop(1).forEach { lineTo(it.x, it.y) }
                                 }
-                                drawPath(path = path, color = AppPalette.Primary, style = Stroke(width = 4.5f, cap = StrokeCap.Round))
+                                drawPath(path = path, color = chartPrimary, style = Stroke(width = 4.5f, cap = StrokeCap.Round))
                             }
                             pts.forEachIndexed { idx, p ->
                                 val elevated = model.clinicalScales[idx].elevated
                                 drawPointMarker(
                                     p,
                                     if (elevated) ChartPointShape.DIAMOND else ChartPointShape.CIRCLE,
-                                    if (elevated) AppPalette.Warning else AppPalette.Primary
+                                    if (elevated) markerColor else chartPrimary
                                 )
                             }
                         }
@@ -418,7 +427,7 @@ private fun HorizontalScaleBarChart(bars: List<ScaleBarDatum>, headerHint: Strin
         bars.forEach { bar ->
             val span = (bar.maximum - bar.minimum).coerceAtLeast(1.0)
             val fraction = ((bar.value - bar.minimum) / span).toFloat().coerceIn(0f, 1f)
-            val barColor = if (bar.flagged) AppPalette.Error else AppPalette.Primary
+            val barColor = if (bar.flagged) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
 
             Surface(
                 shape = RoundedCornerShape(10.dp),
@@ -486,9 +495,9 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            SummaryStatTile("Total benar", totalProd.toString(), AppPalette.Primary, Modifier.weight(1f))
-            SummaryStatTile("Kesalahan", model.totalErrors.toString(), AppPalette.Warning, Modifier.weight(1f))
-            SummaryStatTile("Terlewat", model.totalSkips.toString(), AppPalette.Secondary, Modifier.weight(1f))
+            SummaryStatTile("Total benar", totalProd.toString(), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+            SummaryStatTile("Kesalahan", model.totalErrors.toString(), MaterialTheme.clinicalColors.marker, Modifier.weight(1f))
+            SummaryStatTile("Terlewat", model.totalSkips.toString(), MaterialTheme.colorScheme.secondary, Modifier.weight(1f))
         }
 
         val values = model.points.map { it.value }
@@ -501,6 +510,9 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
             modifier = Modifier.fillMaxWidth()
         ) {
+            val primaryLine = MaterialTheme.clinicalColors.physiologicalChart
+            val secondaryLine = MaterialTheme.clinicalColors.acousticChart
+            val warnLine = MaterialTheme.clinicalColors.thermalChart
             Column(Modifier.padding(AppSpacing.Small), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Canvas(
                     modifier = Modifier
@@ -515,11 +527,11 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
                     val chartW = size.width - padH * 2
                     val chartH = size.height - padV * 2
 
-                    model.meanValue?.let { mean ->
-                        val frac = ((mean - minY) / spanY).toFloat().coerceIn(0f, 1f)
+                    model.meanValue?.let { meanVal ->
+                        val frac = ((meanVal - minY) / spanY).toFloat().coerceIn(0f, 1f)
                         val y = padV + chartH * (1f - frac)
                         drawLine(
-                            color = AppPalette.Secondary,
+                            color = secondaryLine,
                             start = Offset(padH, y),
                             end = Offset(padH + chartW, y),
                             strokeWidth = 2.5f,
@@ -537,14 +549,14 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
                             moveTo(pts.first().x, pts.first().y)
                             pts.drop(1).forEach { lineTo(it.x, it.y) }
                         }
-                        drawPath(path = path, color = AppPalette.Primary, style = Stroke(width = 4f, cap = StrokeCap.Round))
+                        drawPath(path = path, color = primaryLine, style = Stroke(width = 4f, cap = StrokeCap.Round))
                     }
                     pts.forEachIndexed { idx, p ->
                         val hasErr = model.points[idx].errorCount > 0 || model.points[idx].skipCount > 0
                         drawPointMarker(
                             p,
                             if (hasErr) ChartPointShape.SQUARE else ChartPointShape.CIRCLE,
-                            if (hasErr) AppPalette.Warning else AppPalette.Primary
+                            if (hasErr) warnLine else primaryLine
                         )
                     }
                 }
@@ -570,6 +582,8 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
                         fontWeight = FontWeight.SemiBold
                     )
                     val maxErrSkip = model.points.maxOfOrNull { maxOf(it.errorCount, it.skipCount) }?.coerceAtLeast(1) ?: 1
+                    val errBarColor = MaterialTheme.clinicalColors.thermalChart
+                    val skipBarColor = MaterialTheme.clinicalColors.acousticChart
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -586,14 +600,14 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
                             val skipH = (pt.skipCount.toFloat() / maxErrSkip) * (size.height - 8f)
                             if (errH > 0f) {
                                 drawRect(
-                                    color = AppPalette.Warning,
+                                    color = errBarColor,
                                     topLeft = Offset(baseX, size.height - errH),
                                     size = Size(barW, errH)
                                 )
                             }
                             if (skipH > 0f) {
                                 drawRect(
-                                    color = AppPalette.Secondary,
+                                    color = skipBarColor,
                                     topLeft = Offset(baseX + barW + 2f, size.height - skipH),
                                     size = Size(barW, skipH)
                                 )
@@ -601,8 +615,8 @@ private fun TimeSeriesCurveChart(model: AssessmentVisualizationModel.TimeSeriesC
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)) {
-                        LegendSwatch("Kesalahan", AppPalette.Warning)
-                        LegendSwatch("Terlewat", AppPalette.Secondary)
+                        LegendSwatch("Kesalahan", MaterialTheme.clinicalColors.marker)
+                        LegendSwatch("Terlewat", MaterialTheme.colorScheme.secondary)
                     }
                 }
             }
@@ -625,10 +639,10 @@ private fun ScoreIndicatorView(model: AssessmentVisualizationModel.ScoreIndicato
                     val inBand = model.primaryScore.value in band.start..band.end
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (inBand) AppPalette.Primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (inBand) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(
                             1.dp,
-                            if (inBand) AppPalette.Primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
+                            if (inBand) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.2f)
                         ),
                         modifier = Modifier.weight(1f)
                     ) {
@@ -669,7 +683,7 @@ private fun WarteggEightBoxGridOverview(model: AssessmentVisualizationModel.Wart
         Text(
             text = "Urutan gambar: $sequenceText · Total durasi: ${model.totalDurationSeconds} dtk",
             style = MaterialTheme.typography.labelMedium,
-            color = AppPalette.Primary
+            color = MaterialTheme.colorScheme.primary
         )
         for (row in 0 until 2) {
             Row(
@@ -695,6 +709,7 @@ private fun WarteggEightBoxGridOverview(model: AssessmentVisualizationModel.Wart
                         fontWeight = FontWeight.SemiBold
                     )
                     val maxDur = model.boxes.maxOfOrNull { it.durationSeconds }?.coerceAtLeast(1) ?: 1
+                    val durationBarColor = MaterialTheme.clinicalColors.acousticChart
                     Canvas(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -709,7 +724,7 @@ private fun WarteggEightBoxGridOverview(model: AssessmentVisualizationModel.Wart
                             val frac = (box.durationSeconds.toFloat() / maxDur).coerceIn(0f, 1f)
                             val h = (size.height - 12f) * frac
                             drawRect(
-                                color = AppPalette.Secondary,
+                                color = durationBarColor,
                                 topLeft = Offset(idx * slotW + slotW * 0.2f, size.height - h),
                                 size = Size(slotW * 0.6f, h.coerceAtLeast(4f))
                             )
@@ -737,7 +752,7 @@ private fun WarteggEightBoxGridOverview(model: AssessmentVisualizationModel.Wart
                     model.codingStatusRows.forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(row.component, style = MaterialTheme.typography.bodySmall)
-                            Text(row.status, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = AppPalette.Warning)
+                            Text(row.status, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.clinicalColors.marker)
                         }
                     }
                 }
@@ -770,7 +785,7 @@ private fun WarteggMiniBoxPreview(box: WarteggBoxDraft, modifier: Modifier = Mod
                 Text(
                     box.drawOrder?.let { "#$it" } ?: "-",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppPalette.Primary
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
             Canvas(
@@ -825,7 +840,7 @@ private fun ExaminerCodedProfilePanel(model: AssessmentVisualizationModel.Examin
                     "Sistem: ${model.systemId} · Total Respons (R): ${model.responseCount}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = if (model.responseCount >= 14) AppPalette.Primary else AppPalette.Warning
+                    color = if (model.responseCount >= 14) MaterialTheme.colorScheme.primary else MaterialTheme.clinicalColors.marker
                 )
                 Text(model.locationSummary, style = MaterialTheme.typography.bodySmall)
                 if (model.examinerCodes.isNotEmpty()) {
@@ -833,7 +848,7 @@ private fun ExaminerCodedProfilePanel(model: AssessmentVisualizationModel.Examin
                     model.examinerCodes.forEach { (k, v) ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(k, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                            Text(v, style = MaterialTheme.typography.bodySmall, color = AppPalette.Primary)
+                            Text(v, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                         }
                     }
                 }
@@ -851,7 +866,7 @@ private fun StatusOnlyPanel(model: AssessmentVisualizationModel.StatusOnlyModel)
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(1.dp, AppPalette.Warning.copy(alpha = 0.6f)),
+        border = BorderStroke(1.dp, MaterialTheme.clinicalColors.marker.copy(alpha = 0.6f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(Modifier.padding(AppSpacing.Medium), verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
@@ -859,7 +874,7 @@ private fun StatusOnlyPanel(model: AssessmentVisualizationModel.StatusOnlyModel)
                 text = "Status: ${model.status.displayLabel}",
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = AppPalette.Warning
+                color = MaterialTheme.clinicalColors.marker
             )
             Text(model.reason, style = MaterialTheme.typography.bodySmall)
             Text(
@@ -907,7 +922,7 @@ fun AccessibleScoreDataTable(rows: List<AccessibleScoreRow>, modifier: Modifier 
                         Text(
                             text = "${row.valueText} (${row.rangeText})",
                             style = MaterialTheme.typography.labelMedium,
-                            color = AppPalette.Primary,
+                            color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -954,8 +969,8 @@ private fun BipolarPreferenceChart(model: AssessmentVisualizationModel.BipolarPr
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
         Surface(
             shape = RoundedCornerShape(10.dp),
-            color = AppPalette.Primary.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, AppPalette.Primary.copy(alpha = 0.4f)),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -968,7 +983,7 @@ private fun BipolarPreferenceChart(model: AssessmentVisualizationModel.BipolarPr
                     text = model.primaryTypeCode,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = AppPalette.Primary
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
         }
@@ -990,13 +1005,13 @@ private fun BipolarPreferenceChart(model: AssessmentVisualizationModel.BipolarPr
                             text = "${axis.leftCode} · ${axis.leftLabel} (${formatNum(axis.leftValue)})",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (axis.dominantCode == axis.leftCode) FontWeight.Bold else FontWeight.Normal,
-                            color = if (axis.dominantCode == axis.leftCode) AppPalette.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (axis.dominantCode == axis.leftCode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Text(
                             text = "${axis.rightCode} · ${axis.rightLabel} (${formatNum(axis.rightValue)})",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = if (axis.dominantCode == axis.rightCode) FontWeight.Bold else FontWeight.Normal,
-                            color = if (axis.dominantCode == axis.rightCode) AppPalette.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (axis.dominantCode == axis.rightCode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     Row(Modifier.fillMaxWidth().height(10.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1012,7 +1027,11 @@ private fun BipolarPreferenceChart(model: AssessmentVisualizationModel.BipolarPr
                                     .fillMaxWidth(leftFrac)
                                     .height(10.dp)
                                     .background(
-                                        if (axis.dominantCode == axis.leftCode) AppPalette.Primary else AppPalette.Secondary.copy(alpha = 0.55f),
+                                        if (axis.dominantCode == axis.leftCode) {
+                                            MaterialTheme.clinicalColors.physiologicalChart
+                                        } else {
+                                            MaterialTheme.clinicalColors.acousticChart.copy(alpha = 0.55f)
+                                        },
                                         RoundedCornerShape(5.dp)
                                     )
                             )
@@ -1029,7 +1048,11 @@ private fun BipolarPreferenceChart(model: AssessmentVisualizationModel.BipolarPr
                                     .fillMaxWidth(rightFrac)
                                     .height(10.dp)
                                     .background(
-                                        if (axis.dominantCode == axis.rightCode) AppPalette.Primary else AppPalette.Secondary.copy(alpha = 0.55f),
+                                        if (axis.dominantCode == axis.rightCode) {
+                                            MaterialTheme.clinicalColors.physiologicalChart
+                                        } else {
+                                            MaterialTheme.clinicalColors.acousticChart.copy(alpha = 0.55f)
+                                        },
                                         RoundedCornerShape(5.dp)
                                     )
                             )
@@ -1055,6 +1078,8 @@ private fun PolygonRadarProfile(axes: List<RadarAxisDatum>, caption: String) {
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val summaryDesc = axes.joinToString(", ") { "${it.label}=${it.valueText}" }
+            val radarGridColor = MaterialTheme.colorScheme.outlineVariant
+            val radarPrimary = MaterialTheme.clinicalColors.physiologicalChart
             Canvas(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1075,7 +1100,7 @@ private fun PolygonRadarProfile(axes: List<RadarAxisDatum>, caption: String) {
                         if (i == 0) ringPath.moveTo(pt.x, pt.y) else ringPath.lineTo(pt.x, pt.y)
                     }
                     ringPath.close()
-                    drawPath(ringPath, color = Color.White.copy(alpha = 0.16f), style = Stroke(width = 1.5f))
+                    drawPath(ringPath, color = radarGridColor, style = Stroke(width = 1.5f))
                 }
                 val dataPath = Path()
                 axes.forEachIndexed { idx, axis ->
@@ -1087,8 +1112,8 @@ private fun PolygonRadarProfile(axes: List<RadarAxisDatum>, caption: String) {
                     if (idx == 0) dataPath.moveTo(pt.x, pt.y) else dataPath.lineTo(pt.x, pt.y)
                 }
                 dataPath.close()
-                drawPath(dataPath, color = AppPalette.Primary.copy(alpha = 0.25f))
-                drawPath(dataPath, color = AppPalette.Primary, style = Stroke(width = 4f))
+                drawPath(dataPath, color = radarPrimary.copy(alpha = 0.25f))
+                drawPath(dataPath, color = radarPrimary, style = Stroke(width = 4f))
             }
             Text(
                 text = axes.joinToString(" · ") { "${it.code}: ${it.valueText}" },
@@ -1217,7 +1242,7 @@ private fun ObservationMatrixPanel(model: AssessmentVisualizationModel.Observati
                     text = "Status Review: ${model.reviewStatus.displayLabel}",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = AppPalette.Warning
+                    color = MaterialTheme.clinicalColors.marker
                 )
                 if (model.observations.isEmpty()) {
                     Text(
@@ -1233,7 +1258,7 @@ private fun ObservationMatrixPanel(model: AssessmentVisualizationModel.Observati
                                 Text(
                                     obs.tags.joinToString(" · "),
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = AppPalette.Primary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
@@ -1282,7 +1307,7 @@ private fun ProjectiveTelemetryChartsPanel(telemetry: ProjectiveDrawingTelemetry
                 TelemetryLineSparkChart(
                     title = "Kecepatan Goresan vs Waktu (unit/dtk)",
                     series = telemetry.speedSeries,
-                    lineColor = AppPalette.Primary,
+                    lineColor = MaterialTheme.clinicalColors.physiologicalChart,
                     summaryText = String.format(
                         Locale.US,
                         "Rerata %.2f · Maks %.2f · Accel %.2f · Jerk %.2f",
@@ -1297,7 +1322,7 @@ private fun ProjectiveTelemetryChartsPanel(telemetry: ProjectiveDrawingTelemetry
                 TelemetryLineSparkChart(
                     title = "Tekanan Ujung Pena vs Waktu",
                     series = telemetry.pressureSeries,
-                    lineColor = AppPalette.Secondary,
+                    lineColor = MaterialTheme.clinicalColors.acousticChart,
                     summaryText = String.format(
                         Locale.US,
                         "Rerata %.2f [%.2f..%.2f]",

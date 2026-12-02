@@ -98,7 +98,9 @@ internal fun VerbatimSessionSetupSurface(
     onOpenProfile: () -> Unit,
     onRequestMicrophonePermission: () -> Unit,
     modifier: Modifier = Modifier,
-    onImportPackage: (() -> Unit)? = null
+    onImportPackage: (() -> Unit)? = null,
+    sessionProtocol: String = "COUNSELING",
+    onSetSessionProtocol: (String) -> Unit = {}
 ) {
     val clinical = MaterialTheme.clinicalColors
     val canStart = consentChecked && uiState.canStartNewSession && sessionName.isNotBlank()
@@ -177,10 +179,39 @@ internal fun VerbatimSessionSetupSurface(
                 } else {
                     WatchWearerRole.CLIENT
                 }
-                WatchWearerDropdownRow(
-                    selectedRole = activeRole,
-                    onSelectRole = onSetWatchWearerRole
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+                    WatchWearerDropdownRow(
+                        selectedRole = activeRole,
+                        onSelectRole = onSetWatchWearerRole
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "Protokol baseline istirahat 5 menit (opsional)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                "Tandai sesi tenang 5 menit agar tren PRV dan spektral terbanding.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(AppSpacing.Compact))
+                        Switch(
+                            checked = sessionProtocol == "RESTING_BASELINE_5MIN",
+                            onCheckedChange = { checked ->
+                                onSetSessionProtocol(if (checked) "RESTING_BASELINE_5MIN" else "COUNSELING")
+                            },
+                            modifier = Modifier.semantics {
+                                contentDescription = "Aktifkan protokol baseline istirahat 5 menit"
+                            }
+                        )
+                    }
+                }
             }
         }
 

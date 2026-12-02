@@ -36,9 +36,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AssessmentRecommendationEntity::class,
         AiInterpretationEntity::class,
         ResearchExportManifestEntity::class,
-        SkinTemperatureSampleEntity::class
+        SkinTemperatureSampleEntity::class,
+        PrvAnalysisEntity::class
     ],
-    version = 25,
+    version = 26,
     exportSchema = false
 )
 abstract class StressDatabase : RoomDatabase() {
@@ -55,6 +56,7 @@ abstract class StressDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun longitudinalDao(): LongitudinalDao
     abstract fun skinTemperatureDao(): SkinTemperatureDao
+    abstract fun prvAnalysisDao(): PrvAnalysisDao
 
     companion object {
         @Volatile private var instance: StressDatabase? = null
@@ -92,7 +94,8 @@ abstract class StressDatabase : RoomDatabase() {
                 MIGRATION_21_22,
                 MIGRATION_22_23,
                 MIGRATION_23_24,
-                MIGRATION_24_25
+                MIGRATION_24_25,
+                MIGRATION_25_26
             )
             .build()
 
@@ -507,6 +510,48 @@ abstract class StressDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_25_26 = object : Migration(25, 26) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                createPrvAnalysesTable(database)
+                addColumnIfMissing(
+                    database,
+                    "verbatim_sessions",
+                    "sessionProtocol",
+                    "TEXT NOT NULL DEFAULT 'COUNSELING'"
+                )
+            }
+        }
+
+        private fun createPrvAnalysesTable(database: SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS `prv_analyses` (" +
+                    "`analysisId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, " +
+                    "`channel` TEXT NOT NULL, `windowKind` TEXT NOT NULL, " +
+                    "`windowLabel` TEXT NOT NULL, `rangeStartElapsedMs` INTEGER NOT NULL, " +
+                    "`rangeEndElapsedMs` INTEGER NOT NULL, `windowSeconds` INTEGER NOT NULL, " +
+                    "`isPreview` INTEGER NOT NULL, `algorithmVersion` TEXT NOT NULL, " +
+                    "`meanHrBpm` REAL, `medianHrBpm` REAL, " +
+                    "`meanPpiMs` REAL, `medianPpiMs` REAL, " +
+                    "`rmssdMs` REAL, `sdnnMs` REAL, `pnn50Pct` REAL, " +
+                    "`sd1Ms` REAL, `sd2Ms` REAL, `sd2Sd1Ratio` REAL, " +
+                    "`spectralStatus` TEXT NOT NULL, `spectralReason` TEXT, " +
+                    "`lfPowerMs2` REAL, `hfPowerMs2` REAL, `lfHfRatio` REAL, " +
+                    "`lfNormalizedNu` REAL, `hfNormalizedNu` REAL, " +
+                    "`psdBinsJson` TEXT NOT NULL, `poincarePointsJson` TEXT NOT NULL, `ppiSeriesJson` TEXT NOT NULL, " +
+                    "`validIntervalCount` INTEGER NOT NULL, `rejectedIntervalCount` INTEGER NOT NULL, " +
+                    "`totalCandidateCount` INTEGER NOT NULL, `validCoveragePct` REAL NOT NULL, " +
+                    "`isQualityPassed` INTEGER NOT NULL, `insufficiencyReason` TEXT, " +
+                    "`createdAtMillis` INTEGER NOT NULL, PRIMARY KEY(`analysisId`))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_prv_analyses_sessionId` ON `prv_analyses` (`sessionId`)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_prv_analyses_channel_windowKind` " +
+                    "ON `prv_analyses` (`channel`, `windowKind`)"
+            )
+        }
+
         private fun createSkinTemperatureTable(database: SupportSQLiteDatabase) {
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `skin_temperature_samples` (" +
@@ -659,7 +704,7 @@ abstract class StressDatabase : RoomDatabase() {
 
         private fun createMissingTables(database: SupportSQLiteDatabase) {
             database.execSQL(
-                "CREATE TABLE IF NOT EXISTS `verbatim_sessions` (`sessionId` TEXT NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `audioFilePath` TEXT NOT NULL, `consentGranted` INTEGER NOT NULL, `durationSeconds` INTEGER NOT NULL, `status` TEXT NOT NULL, `sessionName` TEXT NOT NULL DEFAULT 'Sesi Verbatim', `artifactFolderPath` TEXT NOT NULL DEFAULT '', `finalizationStatus` TEXT NOT NULL DEFAULT 'PENDING', `summaryStatus` TEXT NOT NULL DEFAULT 'NOT_REQUESTED', `audioGapsJson` TEXT NOT NULL DEFAULT '[]', `watchWearerRole` TEXT NOT NULL DEFAULT 'CLIENT', `audioDurationMs` INTEGER NOT NULL DEFAULT 0, `languageCode` TEXT NOT NULL DEFAULT 'id', PRIMARY KEY(`sessionId`))"
+                "CREATE TABLE IF NOT EXISTS `verbatim_sessions` (`sessionId` TEXT NOT NULL, `startedAtMillis` INTEGER NOT NULL, `endedAtMillis` INTEGER NOT NULL, `audioFilePath` TEXT NOT NULL, `consentGranted` INTEGER NOT NULL, `durationSeconds` INTEGER NOT NULL, `status` TEXT NOT NULL, `sessionName` TEXT NOT NULL DEFAULT 'Sesi Verbatim', `artifactFolderPath` TEXT NOT NULL DEFAULT '', `finalizationStatus` TEXT NOT NULL DEFAULT 'PENDING', `summaryStatus` TEXT NOT NULL DEFAULT 'NOT_REQUESTED', `audioGapsJson` TEXT NOT NULL DEFAULT '[]', `watchWearerRole` TEXT NOT NULL DEFAULT 'CLIENT', `audioDurationMs` INTEGER NOT NULL DEFAULT 0, `languageCode` TEXT NOT NULL DEFAULT 'id', `sessionProtocol` TEXT NOT NULL DEFAULT 'COUNSELING', PRIMARY KEY(`sessionId`))"
             )
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `transcript_segments` (`segmentId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `speakerId` TEXT NOT NULL, `startOffsetMs` INTEGER NOT NULL, `endOffsetMs` INTEGER NOT NULL, `rawText` TEXT NOT NULL, `cleanedText` TEXT, `confidence` REAL NOT NULL, `language` TEXT NOT NULL, PRIMARY KEY(`segmentId`))"
@@ -680,6 +725,7 @@ abstract class StressDatabase : RoomDatabase() {
                 "CREATE TABLE IF NOT EXISTS `divergence_events` (`eventId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `timestampMs` INTEGER NOT NULL, `delta` REAL, `currentProbability` REAL, `baselineProbability` REAL, `copyText` TEXT NOT NULL, `channel` TEXT NOT NULL DEFAULT 'GREEN', `markerElapsedMillis` INTEGER NOT NULL DEFAULT 0, `episodeStartElapsedMillis` INTEGER NOT NULL DEFAULT 0, `episodeEndElapsedMillis` INTEGER NOT NULL DEFAULT 0, `contextWindowStartElapsedMillis` INTEGER NOT NULL DEFAULT 0, `contextWindowEndElapsedMillis` INTEGER NOT NULL DEFAULT 0, `confidence` REAL NOT NULL DEFAULT 0, `signalQuality` REAL NOT NULL DEFAULT 0, `sourceWindowId` TEXT, `transcriptSegmentId` TEXT, `markerType` TEXT NOT NULL DEFAULT 'MODEL_AROUSAL', `bpm` REAL, `baselineBpm` REAL, `peakBpm` REAL, `bpmDelta` REAL, `bpmTrend` TEXT, `sourceChannels` TEXT NOT NULL DEFAULT '', `markerConfigVersion` TEXT NOT NULL DEFAULT 'physiological-markers-v1', `audioRmsDb` REAL, `audioBaselineRmsDb` REAL, `audioBaselineDeviationDb` REAL, `audioZeroCrossingRate` REAL, `audioClippingRatio` REAL, `audioFiniteSampleRatio` REAL, `audioAnalysisVersion` TEXT, `speakerId` TEXT, `baselineValue` REAL, `observedValue` REAL, `deltaValue` REAL, `unit` TEXT, `evidenceIdsJson` TEXT NOT NULL DEFAULT '[]', `detectedAtElapsedMillis` INTEGER NOT NULL DEFAULT 0, `thermalDirection` TEXT, `ambientTemperatureC` REAL, `ambientDeltaC` REAL, `slopeCelsiusPerMin` REAL, PRIMARY KEY(`eventId`))"
             )
             createSkinTemperatureTable(database)
+            createPrvAnalysesTable(database)
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `annotations` (`annotationId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `timestampMs` INTEGER NOT NULL, `text` TEXT NOT NULL, `author` TEXT NOT NULL, `citationId` TEXT, PRIMARY KEY(`annotationId`))"
             )

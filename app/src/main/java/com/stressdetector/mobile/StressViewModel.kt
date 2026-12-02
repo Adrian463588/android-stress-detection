@@ -21,6 +21,7 @@ import com.stressdetector.mobile.di.AppLocator
 import com.stressdetector.mobile.diagnostics.DebugLivePpgWindowEvidence
 import com.stressdetector.mobile.diagnostics.debugCaptureRawValuesSha256
 import com.stressdetector.mobile.domain.CalendarDayItem
+import com.stressdetector.mobile.domain.ComparablePrvSessionPoint
 import com.stressdetector.mobile.domain.CoreCoverageDiagnostics
 import com.stressdetector.mobile.domain.CorePpgSnapshot
 import com.stressdetector.mobile.domain.CorePpgWindowSlicer
@@ -43,6 +44,7 @@ import com.stressdetector.mobile.domain.PpgChartData
 import com.stressdetector.mobile.domain.PpgProcessingSnapshot
 import com.stressdetector.mobile.domain.PredictionAvailability
 import com.stressdetector.mobile.domain.PredictionWindowStats
+import com.stressdetector.mobile.domain.PrvHistoryFilter
 import com.stressdetector.mobile.domain.ReportCalculator
 import com.stressdetector.mobile.domain.StressAggregator
 import com.stressdetector.mobile.domain.StressSessionFinalizationOutcome
@@ -132,6 +134,8 @@ data class MobileUiState(
     val selectedDaySummary: DailySummary = DailySummary(0, 0, 0),
     val selectedDayHistory: List<StressSessionEntity> = emptyList(),
     val calendarDays: List<CalendarDayItem> = emptyList(),
+    val prvHistoryFilter: PrvHistoryFilter = PrvHistoryFilter.ALL,
+    val comparablePrvPoints: List<ComparablePrvSessionPoint> = emptyList(),
     val modelGate: ModelGateState = ModelGateState(),
     /** Debug-only, explicit opt-in capture of acknowledged Watch batches. */
     val debugLivePpgCaptureEnabled: Boolean = false,
@@ -178,7 +182,8 @@ class StressViewModel(
     private val wearConnectionRepository: IWearConnectionRepository,
     private val watchSessionCoordinator: WatchSessionCoordinator,
     private val dao: com.stressdetector.mobile.data.db.StressSessionDao,
-    private val aiReminderCoordinator: AiReminderCoordinator? = null
+    private val aiReminderCoordinator: AiReminderCoordinator? = null,
+    private val unifiedSessionRepository: com.stressdetector.mobile.data.repository.UnifiedSessionRepository? = null
 ) : AndroidViewModel(application) {
     private val mutableUiState = MutableStateFlow(MobileUiState())
     val uiState: StateFlow<MobileUiState> = mutableUiState.asStateFlow()
@@ -339,7 +344,54 @@ class StressViewModel(
                 ).withReport(history)
             }
         }
+        unifiedSessionRepository?.let { sessionRepo ->
+            viewModelScope.launch {
+                kotlinx.coroutines.flow.combine(
+                    sessionRepo.observeSessions(),
+                    sessionRepo.observePrvAnalysesGroupedBySession()
+                ) { sessions, prvMap ->
+                    buildComparablePrvPoints(sessions, prvMap)
+                }.collect { points ->
+                    mutableUiState.update { it.copy(comparablePrvPoints = points) }
+                }
+            }
+        }
     }
+
+    fun setPrvHistoryFilter(filter: PrvHistoryFilter) {
+        mutableUiState.update { it.copy(prvHistoryFilter = filter) }
+    }
+
+    private fun buildComparablePrvPoints(
+        sessions: List<com.stressdetector.mobile.domain.engine.VerbatimSessionSummary>,
+        prvMap: Map<String, List<com.stressdetector.mobile.signal.DetailedPrvReport>>
+    ): List<ComparablePrvSessionPoint> = sessions
+        .sortedBy { it.startedAtMillis }
+        .flatMap { summary ->
+            val reports = prvMap[summary.sessionId].orEmpty().filter { it.isQualityPassed }
+            reports.groupBy { it.channel }.mapNotNull { (channel, chReports) ->
+                val chosen = chReports.firstOrNull {
+                    it.windowKind == com.stressdetector.mobile.signal.PrvWindowKind.RESTING_300S
+                } ?: chReports.firstOrNull {
+                    it.windowKind == com.stressdetector.mobile.signal.PrvWindowKind.STANDARD_300S
+                } ?: chReports.firstOrNull {
+                    it.windowKind == com.stressdetector.mobile.signal.PrvWindowKind.FULL_SESSION
+                } ?: return@mapNotNull null
+                ComparablePrvSessionPoint(
+                    sessionId = summary.sessionId,
+                    sessionName = summary.sessionName,
+                    startedAtMillis = summary.startedAtMillis,
+                    sessionProtocol = summary.sessionProtocol,
+                    channel = channel,
+                    wearerRole = summary.watchWearerRole,
+                    windowSeconds = chosen.windowSeconds,
+                    meanHrBpm = chosen.meanHrBpm,
+                    rmssdMs = chosen.rmssdMs,
+                    sdnnMs = chosen.sdnnMs,
+                    validCoveragePct = chosen.validCoveragePct
+                )
+            }
+        }
 
     private data class CoreChannelEvaluation(
         val aggregate: StressPrediction?,
@@ -949,11 +1001,40 @@ class StressViewModel(
             while (isActive && mutableUiState.value.sessionId == sessionId && mutableUiState.value.isRecording) {
                 val elapsed = sessionClock.elapsed(sessionId)
                 ppgRepository.markSessionElapsed(sessionId, elapsed)
+                val repoState = ppgRepository.state.value
+                if (repoState.sessionId == sessionId &&
+                    com.stressdetector.mobile.domain.InitialPpgDataTimeoutPolicy.hasTimedOutWithoutData(
+                        elapsedMillis = elapsed,
+                        totalGreenSamples = repoState.totalGreenSamples,
+                        totalIrSamples = repoState.totalIrSamples,
+                        totalRedSamples = repoState.totalRedSamples
+                    )
+                ) {
+                    handleInitialPpgDataTimeout(sessionId)
+                    break
+                }
                 if (sessionClock.isComplete(sessionId)) {
                     requestFinalization(sessionId, completionReason = "auto_session_deadline")
                     break
                 }
                 delay(SESSION_CLOCK_TICK_MILLIS)
+            }
+        }
+    }
+
+    private suspend fun handleInitialPpgDataTimeout(sessionId: String) {
+        sessionClock.stop(sessionId)
+        runCatching { watchSessionCoordinator.stop(sessionId, completionExpected = false) }
+        wearConnectionRepository.markRecording(false)
+        mutableUiState.update { current ->
+            if (current.sessionId != sessionId) {
+                current
+            } else {
+                current.resetHomeLiveProjection().copy(
+                    lastError = "INITIAL_PPG_DATA_TIMEOUT",
+                    sessionNotice = "Sinyal belum diterima dari Watch dalam 20 detik. " +
+                        "Pastikan Watch terpasang rapat dan aplikasi Watch terbuka, lalu coba lagi."
+                )
             }
         }
     }
@@ -1363,7 +1444,8 @@ class StressViewModel(
                     wearConnectionRepository = AppLocator.wearConnectionRepository,
                     watchSessionCoordinator = AppLocator.watchSessionCoordinator(application),
                     dao = StressDatabase.get(application).stressSessionDao(),
-                    aiReminderCoordinator = AppLocator.aiReminderCoordinator(application)
+                    aiReminderCoordinator = AppLocator.aiReminderCoordinator(application),
+                    unifiedSessionRepository = AppLocator.unifiedSessionRepository(application)
                 ) as T
             }
         }

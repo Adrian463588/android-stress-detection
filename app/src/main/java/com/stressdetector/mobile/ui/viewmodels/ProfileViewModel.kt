@@ -262,7 +262,7 @@ class ProfileViewModel(
                                     "Membangun canonical Sherpa ZIP."
                             }
                             is SpeechBundleDownloadState.Installing -> downloadState.step
-                            SpeechBundleDownloadState.Ready -> "Sherpa Speech Bundle siap digunakan offline."
+                            SpeechBundleDownloadState.Ready -> "Bundle Verbatim+ (STT & diarisasi) siap di penyimpanan lokal."
                             SpeechBundleDownloadState.Cancelling -> "Membatalkan Sherpa setelah worker berhenti dengan aman."
                             SpeechBundleDownloadState.Deleting -> "Menghapus partial Sherpa setelah worker berhenti dengan aman."
                             SpeechBundleDownloadState.Cancelled -> "Download Sherpa dibatalkan; partial file dipertahankan untuk resume."
@@ -372,7 +372,7 @@ class ProfileViewModel(
                                     1L
                                 )
                                 ).coerceIn(0L, 100L)}%"
-                            ModelDownloadState.Ready -> "Gemma 4 E2B is ready for offline AI+ use."
+                            ModelDownloadState.Ready -> "Siap digunakan secara offline untuk AI+."
                             ModelDownloadState.Cancelled -> "Download cancelled. The partial file was kept so it can resume later."
                             is ModelDownloadState.Failed -> if (downloadState.isRuntimePreflightFailure()) {
                                 "Checksum Gemma valid, tetapi runtime LiteRT-LM belum menerima candidate pada perangkat ini. " +
@@ -387,7 +387,7 @@ class ProfileViewModel(
                     )
                 }
                 if (downloadState is ModelDownloadState.Ready) {
-                    refreshGemmaRuntime("Gemma 4 E2B is ready for offline AI+ use.")
+                    refreshGemmaRuntime("Siap digunakan secara offline untuk AI+.")
                 }
             }
         }
@@ -556,13 +556,13 @@ class ProfileViewModel(
                     _uiState.update {
                         it.copy(
                             isLifecycleOperationRunning = false,
-                            statusMessage = "Export created: ${export.exportFile.name} (${export.checksumSha256.take(12)}…)."
+                            statusMessage = "Ekspor dibuat: ${export.exportFile.name} (${export.checksumSha256.take(12)}…)."
                         )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isLifecycleOperationRunning = false, statusMessage = error.message ?: "Export failed.")
+                        it.copy(isLifecycleOperationRunning = false, statusMessage = error.message ?: "Ekspor gagal.")
                     }
                 }
         }
@@ -622,13 +622,13 @@ class ProfileViewModel(
                             isLifecycleOperationRunning = false,
                             aiCounselorConsentGranted = false,
                             sensitiveFileEncryptionReady = false,
-                            statusMessage = "Local records, encrypted files, exports, and profile keys were purged."
+                            statusMessage = "Catatan lokal, file terenkripsi, ekspor, dan kunci profil telah dihapus."
                         )
                     }
                 }
                 .onFailure { error ->
                     _uiState.update {
-                        it.copy(isLifecycleOperationRunning = false, statusMessage = error.message ?: "Purge failed.")
+                        it.copy(isLifecycleOperationRunning = false, statusMessage = error.message ?: "Hapus data gagal.")
                     }
                 }
         }

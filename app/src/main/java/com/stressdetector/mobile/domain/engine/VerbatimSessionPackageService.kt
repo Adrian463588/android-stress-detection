@@ -17,15 +17,19 @@ import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.stressdetector.mobile.data.db.AnnotationEntity
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
+import com.stressdetector.mobile.data.db.PrvAnalysisEntity
 import com.stressdetector.mobile.data.db.TranscriptSegmentEntity
 import com.stressdetector.mobile.data.db.VerbatimSessionEntity
+import com.stressdetector.mobile.data.repository.PrvEntityMapper
 import com.stressdetector.mobile.data.repository.sessionStatusForFinalization
 import com.stressdetector.mobile.security.EncryptedStorageService
+import com.stressdetector.mobile.signal.PRV_ALGORITHM_VERSION
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.InputStream
+import java.io.OutputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.UUID
@@ -39,7 +43,8 @@ sealed interface SessionPackageImportResult {
         val sessionName: String,
         val temperatureSampleCount: Int,
         val markerCount: Int,
-        val legacyFormat: Boolean
+        val legacyFormat: Boolean,
+        val prvAnalysisCount: Int = 0
     ) : SessionPackageImportResult
 
     data class DuplicateSession(val existingSessionId: String, val sessionName: String) : SessionPackageImportResult
@@ -59,15 +64,18 @@ internal data class SessionPackageManifest(
     val audioDurationMs: Long = 0L,
     val watchWearerRole: String = WatchWearerRole.CLIENT.name,
     val languageCode: String = "id",
+    val sessionProtocol: String = "COUNSELING",
     val finalizationStatus: String = "COMPLETED",
     val summaryStatus: String = "NOT_REQUESTED",
     val audioGaps: List<AudioGap> = emptyList(),
     val hasSkinTemperature: Boolean = false,
+    val hasPrvAnalyses: Boolean = false,
     val algorithmVersion: String = ThermalPolicyConfig.DEFAULT_ALGORITHM_VERSION,
+    val prvAlgorithmVersion: String? = null,
     val entries: List<PackageEntryDigest> = emptyList()
 ) {
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
     }
 }
 
@@ -75,14 +83,14 @@ internal data class SessionPackageManifest(
  * Portable, checksummed, atomic & idempotent ZIP session archive service.
  *
  * Exports complete multimodal counseling evidence (audio WAV, transcripts, markers,
- * annotations, AI summary, and raw/metadata skin temperature CSV/JSON) and restores
- * saved sessions cleanly via SAF without fabricating missing temperature or
- * re-running threshold detection automatically.
+ * annotations, AI summary, skin temperature CSV/JSON, and PRV PPI/window/PDF reports)
+ * and restores saved sessions cleanly via SAF without fabricating missing telemetry.
  */
 class VerbatimSessionPackageService(
     context: Context,
     private val encryptedStorage: EncryptedStorageService,
-    private val repository: VerbatimSessionRepository
+    private val repository: VerbatimSessionRepository,
+    private val pdfExporter: (VerbatimSessionDetail, OutputStream) -> Boolean = VerbatimPdfReportExporter::tryExportToStream
 ) {
     private val appContext = context.applicationContext
     private val gson: Gson = GsonBuilder().serializeNulls().create()
@@ -160,6 +168,27 @@ class VerbatimSessionPackageService(
                 digests += writeZipEntry(zip, ENTRY_THERMAL_METADATA, tempMeta.toByteArray(StandardCharsets.UTF_8))
             }
 
+            val hasPrv = detail.prvAnalyses.isNotEmpty()
+            if (hasPrv) {
+                val ppiCsv = VerbatimResearchExporter.buildPpiCsv(detail.prvAnalyses)
+                val prvWindowsCsv = VerbatimResearchExporter.buildPrvWindowsCsv(detail.prvAnalyses)
+                val prvEntities = detail.prvAnalyses.map {
+                    PrvEntityMapper.toEntity(it, summary.sessionId, summary.endedAtMillis)
+                }
+                val prvJson = gson.toJson(prvEntities)
+                digests += writeZipEntry(zip, ENTRY_PPI_CSV, ppiCsv.toByteArray(StandardCharsets.UTF_8))
+                digests += writeZipEntry(zip, ENTRY_PRV_WINDOWS_CSV, prvWindowsCsv.toByteArray(StandardCharsets.UTF_8))
+                digests += writeZipEntry(zip, ENTRY_PRV_ANALYSES_JSON, prvJson.toByteArray(StandardCharsets.UTF_8))
+            }
+
+            val pdfBytes = ByteArrayOutputStream().also { pdfOut ->
+                val generated = runCatching { pdfExporter(detail, pdfOut) }.getOrDefault(false)
+                if (!generated) pdfOut.reset()
+            }.toByteArray()
+            if (pdfBytes.isNotEmpty()) {
+                digests += writeZipEntry(zip, ENTRY_SESSION_REPORT_PDF, pdfBytes)
+            }
+
             val manifest = SessionPackageManifest(
                 schemaVersion = SessionPackageManifest.CURRENT_SCHEMA_VERSION,
                 sessionId = summary.sessionId,
@@ -170,10 +199,13 @@ class VerbatimSessionPackageService(
                 audioDurationMs = summary.audioDurationMs,
                 watchWearerRole = summary.watchWearerRole,
                 languageCode = summary.languageCode,
+                sessionProtocol = summary.sessionProtocol,
                 finalizationStatus = summary.finalizationStatus,
                 summaryStatus = summary.summaryStatus,
                 audioGaps = summary.audioGaps,
                 hasSkinTemperature = hasTemp,
+                hasPrvAnalyses = hasPrv,
+                prvAlgorithmVersion = if (hasPrv) PRV_ALGORITHM_VERSION else null,
                 entries = digests
             )
             val manifestBytes = gson.toJson(manifest).toByteArray(StandardCharsets.UTF_8)
@@ -261,6 +293,8 @@ class VerbatimSessionPackageService(
             } else {
                 emptyList()
             }
+            val prvFile = extractedFiles[ENTRY_PRV_ANALYSES_JSON]
+            val parsedPrvAnalyses = prvFile?.let { parsePrvAnalyses(safeSessionId, it) }.orEmpty()
 
             extractedFiles[ENTRY_TRANSCRIPT_JSONL]?.let { file ->
                 val enc = "$folder/live_transcript.jsonl.enc"
@@ -289,6 +323,16 @@ class VerbatimSessionPackageService(
                     stagedEncryptedPaths += enc
                 }
             }
+            extractedFiles[ENTRY_PPI_CSV]?.let { file ->
+                val enc = "$folder/ppi.csv.enc"
+                FileInputStream(file).use { encryptedStorage.writeEncryptedFile(userId, enc, it) }
+                stagedEncryptedPaths += enc
+            }
+            extractedFiles[ENTRY_PRV_WINDOWS_CSV]?.let { file ->
+                val enc = "$folder/prv_windows.csv.enc"
+                FileInputStream(file).use { encryptedStorage.writeEncryptedFile(userId, enc, it) }
+                stagedEncryptedPaths += enc
+            }
 
             val sessionEntity = VerbatimSessionEntity(
                 sessionId = safeSessionId,
@@ -305,7 +349,8 @@ class VerbatimSessionPackageService(
                 audioGapsJson = AudioGapCodec.encode(manifest.audioGaps),
                 watchWearerRole = manifest.watchWearerRole.ifBlank { WatchWearerRole.CLIENT.name },
                 audioDurationMs = manifest.audioDurationMs.coerceAtLeast(0L),
-                languageCode = manifest.languageCode.ifBlank { "id" }
+                languageCode = manifest.languageCode.ifBlank { "id" },
+                sessionProtocol = manifest.sessionProtocol.ifBlank { "COUNSELING" }
             )
 
             val dbResult = repository.importSessionAtomically(
@@ -315,7 +360,8 @@ class VerbatimSessionPackageService(
                     events = parsedMarkers,
                     annotations = parsedAnnotations,
                     temperatureSamples = tempObservations,
-                    aiSummaryText = aiSummaryText
+                    aiSummaryText = aiSummaryText,
+                    prvAnalyses = parsedPrvAnalyses
                 )
             )
             if (dbResult.isFailure) {
@@ -334,7 +380,8 @@ class VerbatimSessionPackageService(
                 sessionName = sessionEntity.sessionName,
                 temperatureSampleCount = tempObservations.size,
                 markerCount = parsedMarkers.size,
-                legacyFormat = tempFile == null
+                legacyFormat = tempFile == null && prvFile == null,
+                prvAnalysisCount = parsedPrvAnalyses.size
             )
         } catch (error: Throwable) {
             cleanupEncrypted(userId, stagedEncryptedPaths)
@@ -411,6 +458,20 @@ class VerbatimSessionPackageService(
             gson.fromJson<List<DivergenceEventEntity>>(file.readText(StandardCharsets.UTF_8), type)
         }.getOrNull().orEmpty()
         return raw.map { it.copy(sessionId = sessionId) }
+    }
+
+    private fun parsePrvAnalyses(sessionId: String, file: File): List<PrvAnalysisEntity> {
+        val type = com.google.gson.reflect.TypeToken.getParameterized(List::class.java, PrvAnalysisEntity::class.java).type
+        val raw: List<PrvAnalysisEntity> = runCatching {
+            gson.fromJson<List<PrvAnalysisEntity>>(file.readText(StandardCharsets.UTF_8), type)
+        }.getOrNull().orEmpty()
+        return raw.map { entity ->
+            entity.copy(
+                sessionId = sessionId,
+                analysisId = "$sessionId:${entity.channel}:${entity.windowKind}:" +
+                    "${entity.rangeStartElapsedMs}-${entity.rangeEndElapsedMs}"
+            )
+        }
     }
 
     private fun parseAnnotations(sessionId: String, file: File): List<AnnotationEntity> {
@@ -570,6 +631,10 @@ class VerbatimSessionPackageService(
         const val ENTRY_AI_SUMMARY = "ai_summary.txt"
         const val ENTRY_SKIN_TEMP_CSV = "signals/skin_temperature.csv"
         const val ENTRY_THERMAL_METADATA = "signals/thermal_metadata.json"
+        const val ENTRY_PPI_CSV = "signals/ppi.csv"
+        const val ENTRY_PRV_WINDOWS_CSV = "signals/prv_windows.csv"
+        const val ENTRY_PRV_ANALYSES_JSON = "signals/prv_analyses.json"
+        const val ENTRY_SESSION_REPORT_PDF = "session_report.pdf"
         private const val MAX_ZIP_ENTRIES = 64
         private const val MAX_ENTRY_BYTES = 128L * 1024L * 1024L
         private const val MAX_TOTAL_BYTES = 256L * 1024L * 1024L

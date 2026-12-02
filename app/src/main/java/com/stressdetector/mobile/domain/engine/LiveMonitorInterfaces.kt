@@ -2,6 +2,7 @@ package com.stressdetector.mobile.domain.engine
 
 import com.stressdetector.mobile.data.WindowSnapshot
 import com.stressdetector.mobile.domain.PredictionAvailability
+import com.stressdetector.mobile.signal.DetailedPrvReport
 import com.stressdetector.shared.PpgType
 import com.stressdetector.shared.StressPrediction
 import kotlinx.coroutines.flow.StateFlow
@@ -209,7 +210,11 @@ data class PrvMetrics(
     val validIbiRatio: Float = 0f,
     val windowSeconds: Int = 0,
     val isQualityPassed: Boolean = false,
-    val insufficiencyReason: String? = null
+    val insufficiencyReason: String? = null,
+    val sd1Ms: Float? = null,
+    val sd2Ms: Float? = null,
+    val sd2Sd1Ratio: Float? = null,
+    val algorithmVersion: String = "prv-kubios-v1"
 )
 
 /** Real-time per-source BPM preview & quality status (exploratory, separate from canonical ONNX prediction). */
@@ -257,6 +262,8 @@ data class LiveMonitorState(
     val activeBpmPreview: LiveBpmChannelSnapshot? = null,
     /** Latest quality-gated PRV evidence per independent PPG channel. */
     val latestPrvByChannel: Map<PpgType, PrvMetrics> = emptyMap(),
+    /** Detailed live Kubios-style PRV report (preview 60s or 300s) per independent PPG channel. */
+    val detailedPrvByChannel: Map<PpgType, DetailedPrvReport> = emptyMap(),
     val clockBindingSource: String = "UNBOUND",
     val clockUncertaintyMillis: Long? = null
 )

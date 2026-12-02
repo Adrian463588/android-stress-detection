@@ -3,6 +3,7 @@ package com.stressdetector.mobile.data.repository
 import com.stressdetector.mobile.data.db.AiAnalysisEntity
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
 import com.stressdetector.mobile.data.db.LiveSessionEntity
+import com.stressdetector.mobile.data.db.PrvAnalysisEntity
 import com.stressdetector.mobile.data.db.SkinTemperatureSampleEntity
 import com.stressdetector.mobile.data.db.StressDatabase
 import com.stressdetector.mobile.data.db.TranscriptSegmentEntity
@@ -15,6 +16,7 @@ import com.stressdetector.mobile.domain.engine.VerbatimImportedSessionRecord
 import com.stressdetector.mobile.domain.engine.VerbatimSessionDetail
 import com.stressdetector.mobile.domain.engine.VerbatimSessionRepository
 import com.stressdetector.mobile.domain.engine.VerbatimSessionSummary
+import com.stressdetector.mobile.signal.DetailedPrvReport
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -25,6 +27,7 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
     private val verbatimDao = database.verbatimDao()
     private val liveDao = database.liveMonitorDao()
     private val temperatureDao = database.skinTemperatureDao()
+    private val prvDao = database.prvAnalysisDao()
 
     @Suppress("LongParameterList")
     suspend fun startSession(
@@ -33,7 +36,8 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
         consentGranted: Boolean,
         sessionName: String = "Sesi Verbatim",
         watchWearerRole: String = "CLIENT",
-        languageCode: String = "id"
+        languageCode: String = "id",
+        sessionProtocol: String = "COUNSELING"
     ) {
         withContext(Dispatchers.IO) {
             val verbatim = VerbatimSessionEntity(
@@ -46,7 +50,8 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
                 status = "RECORDING",
                 sessionName = sessionName.trim().ifBlank { "Sesi Verbatim" },
                 watchWearerRole = watchWearerRole,
-                languageCode = languageCode
+                languageCode = languageCode,
+                sessionProtocol = sessionProtocol
             )
 
             val live = LiveSessionEntity(
@@ -174,6 +179,19 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
         }
     }
 
+    suspend fun savePrvAnalyses(sessionId: String, reports: List<DetailedPrvReport>) {
+        if (reports.isEmpty()) return
+        val entities = reports.map { PrvEntityMapper.toEntity(it, sessionId) }
+        withContext(Dispatchers.IO) {
+            prvDao.insertAll(entities)
+        }
+    }
+
+    fun observePrvAnalysesGroupedBySession(): Flow<Map<String, List<DetailedPrvReport>>> = prvDao.observeAll().map { rows ->
+        rows.groupBy(PrvAnalysisEntity::sessionId)
+            .mapValues { (_, list) -> list.mapNotNull(PrvEntityMapper::toReport) }
+    }
+
     override suspend fun hasSession(sessionId: String): Boolean = withContext(Dispatchers.IO) {
         verbatimDao.getSessionById(sessionId) != null
     }
@@ -186,6 +204,7 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
         val annotations = record.annotations
         val temperatureSamples = record.temperatureSamples
         val aiSummaryText = record.aiSummaryText
+        val prvAnalyses = record.prvAnalyses.map { it.copy(sessionId = session.sessionId) }
         withContext(Dispatchers.IO) {
             var inserted = false
             database.runInTransaction {
@@ -210,6 +229,9 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
                     annotations.forEach { database.annotationDao().insertAnnotation(it) }
                     if (temperatureSamples.isNotEmpty()) {
                         temperatureDao.insertAll(temperatureSamples.map { it.toEntity() })
+                    }
+                    if (prvAnalyses.isNotEmpty()) {
+                        prvDao.insertAll(prvAnalyses)
                     }
                     if (!aiSummaryText.isNullOrBlank()) {
                         verbatimDao.insertAnalysis(
@@ -238,14 +260,16 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
         verbatimDao.observeSessionById(sessionId),
         verbatimDao.getSegmentsForSession(sessionId),
         liveDao.getDivergenceEventsForSession(sessionId),
-        temperatureDao.observeForSession(sessionId)
-    ) { session, segments, events, temperatureRows ->
+        temperatureDao.observeForSession(sessionId),
+        prvDao.observeForSession(sessionId)
+    ) { session, segments, events, temperatureRows, prvRows ->
         session?.let {
             VerbatimSessionDetail(
                 summary = toSummary(it),
                 transcript = segments.map { segment -> segment.toSpeechSegment(it.startedAtMillis) },
                 divergenceEvents = events,
-                skinTemperatureSamples = temperatureRows.map(SkinTemperatureSampleEntity::toObservation)
+                skinTemperatureSamples = temperatureRows.map(SkinTemperatureSampleEntity::toObservation),
+                prvAnalyses = prvRows.mapNotNull(PrvEntityMapper::toReport)
             )
         }
     }
@@ -277,6 +301,7 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
             verbatimDao.deleteSessionGraph(sessionId)
             liveDao.deleteSessionGraph(sessionId)
             temperatureDao.deleteForSession(sessionId)
+            prvDao.deleteForSession(sessionId)
             database.annotationDao().deleteAnnotationsForSession(sessionId)
         }
     }
@@ -287,6 +312,7 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
                 verbatimDao.deleteSessionGraph(session.sessionId)
                 liveDao.deleteSessionGraph(session.sessionId)
                 temperatureDao.deleteForSession(session.sessionId)
+                prvDao.deleteForSession(session.sessionId)
                 database.annotationDao().deleteAnnotationsForSession(session.sessionId)
             }
         }
@@ -305,7 +331,8 @@ class UnifiedSessionRepository(private val database: StressDatabase) : VerbatimS
         audioGaps = AudioGapCodec.decode(session.audioGapsJson),
         audioDurationMs = session.audioDurationMs,
         watchWearerRole = session.watchWearerRole,
-        languageCode = session.languageCode
+        languageCode = session.languageCode,
+        sessionProtocol = session.sessionProtocol
     )
 
     override suspend fun updateWatchWearerRole(sessionId: String, role: String): Result<Unit> = runCatching {

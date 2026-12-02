@@ -311,22 +311,23 @@ class VerbatimClinicalWorkspaceTest {
         }
 
         compose.onNodeWithText("Audio langsung").assertIsDisplayed()
-        compose.onNodeWithText("RMS -22.0 dBFS").assertIsDisplayed()
+        compose.onNodeWithText("RMS -22.0 dBFS", substring = true).assertDoesNotExist()
         compose.onNodeWithText("142").assertIsDisplayed()
         compose.onNodeWithText("Tandai").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
-        compose.onNodeWithText("Stop & simpan").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        compose.onNodeWithText("Hentikan & simpan").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Detail akustik"))
         compose.onNodeWithText("Detail akustik").performClick()
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Baseline RMS", substring = true))
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("RMS -22.0 dBFS", substring = true))
+        compose.onNodeWithText("RMS -22.0 dBFS", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Baseline RMS", substring = true).assertIsDisplayed()
 
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("84"))
         compose.onNodeWithText("84").assertIsDisplayed()
         compose.onNodeWithText("+12 BPM").assertIsDisplayed()
-        compose.onNodeWithText("LIVE PPG / AROUSAL").assertDoesNotExist()
+        compose.onNodeWithText("Pemantauan denyut nadi").assertDoesNotExist()
 
         compose.onNodeWithText("Detail teknis", substring = true).performScrollTo().performClick()
-        compose.onNodeWithText("LIVE PPG / AROUSAL").assertExists()
+        compose.onNodeWithText("Pemantauan denyut nadi").assertExists()
     }
 
     @Test

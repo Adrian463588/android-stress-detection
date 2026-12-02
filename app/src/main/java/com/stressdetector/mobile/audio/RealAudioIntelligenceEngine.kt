@@ -96,7 +96,9 @@ class RealAudioIntelligenceEngine(
     private val transcriptById = linkedMapOf<String, SpeechSegment>()
     private val _speechProcessingState = MutableStateFlow(SpeechProcessingState())
     override val speechProcessingState: StateFlow<SpeechProcessingState> = _speechProcessingState.asStateFlow()
-    private var pauseStartedAtElapsedNanos: Long? = null
+
+    @Volatile private var pauseStartedAtElapsedNanos: Long? = null
+
     private var importedSourceFile: File? = null
     private var capturedPcmDurationMs: Long = 0L
     private var signalTraceRoot: String? = null
@@ -338,12 +340,16 @@ class RealAudioIntelligenceEngine(
         val state = _captureState.value as? AudioCaptureState.Recording
             ?: return@withContext AudioOperationResult.Failure("Audio capture is not recording.")
         try {
+            // Mark paused before calling AudioRecord.stop() so an in-flight read() unblocking
+            // with ERROR_INVALID_OPERATION (-3) waits for resume instead of aborting capture.
+            capturePaused = true
             pauseStartedAtElapsedNanos = System.nanoTime()
             recorder?.stop()
-            capturePaused = true
             _captureState.value = AudioCaptureState.Paused(state.sessionId, state.startedAtUtcMillis)
             AudioOperationResult.Success(Unit)
         } catch (error: Exception) {
+            capturePaused = false
+            pauseStartedAtElapsedNanos = null
             _captureState.value = AudioCaptureState.Failed(error.message ?: "Audio capture could not pause.")
             AudioOperationResult.Failure("Audio capture could not pause.", error)
         }
@@ -735,8 +741,15 @@ class RealAudioIntelligenceEngine(
 
                     val count = readPcm(buffer)
                     if (count < 0) {
-                        if (endOfInputIsNormal) break
-                        throw IllegalStateException("AudioRecord read failed with code $count")
+                        when (classifyNegativeRead(endOfInputIsNormal, allowPause, capturePaused, captureActive)) {
+                            NegativeReadAction.RETRY_PAUSED -> {
+                                delay(20)
+                                continue
+                            }
+                            NegativeReadAction.STOP_CLEANLY -> break
+                            NegativeReadAction.FAIL ->
+                                throw IllegalStateException("AudioRecord read failed with code $count")
+                        }
                     }
                     when {
                         count > 0 -> {
@@ -925,7 +938,20 @@ class RealAudioIntelligenceEngine(
         RandomAccessFile(file, "rw").use { it.write(header) }
     }
 
-    private companion object {
+    internal enum class NegativeReadAction { RETRY_PAUSED, STOP_CLEANLY, FAIL }
+
+    internal companion object {
+        internal fun classifyNegativeRead(
+            endOfInputIsNormal: Boolean,
+            allowPause: Boolean,
+            capturePaused: Boolean,
+            captureActive: Boolean
+        ): NegativeReadAction = when {
+            endOfInputIsNormal || !captureActive -> NegativeReadAction.STOP_CLEANLY
+            allowPause && capturePaused -> NegativeReadAction.RETRY_PAUSED
+            else -> NegativeReadAction.FAIL
+        }
+
         private const val CAPTURE_GAP_TOLERANCE_MS = 1L
         private const val MAX_PROSODY_SAMPLES = 20 * 16_000
         private const val PCM16_SCALE = 32_768f

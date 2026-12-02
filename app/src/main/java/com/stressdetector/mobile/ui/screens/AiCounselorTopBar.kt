@@ -185,6 +185,6 @@ private fun runtimeSubtitle(state: CounselorUiState): String = when {
     state.retrievalMode == RagMode.WEB_GROUNDED -> "Berbasis sumber web"
     state.retrievalMode == RagMode.BUNDLED_GROUNDED -> "Berbasis dataset bawaan"
     state.retrievalMode == RagMode.GROUNDED -> "Berbasis dokumen"
-    state.runtimeReadiness is LlmRuntimeReadiness.Ready -> "Gemma 4 siap offline"
+    state.runtimeReadiness is LlmRuntimeReadiness.Ready -> "Siap offline"
     else -> "Siap offline"
 }

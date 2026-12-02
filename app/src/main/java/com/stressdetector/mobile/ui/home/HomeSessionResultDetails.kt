@@ -96,7 +96,7 @@ private fun resultAccent(availability: PredictionAvailability) = when (availabil
 private fun availabilityLabel(state: HomePredictionUiState): String = when (val availability = state.availability) {
     is PredictionAvailability.Ready -> StressLabel.displayName(availability.prediction.label)
     is PredictionAvailability.WarmingUp -> "Mengumpulkan data"
-    is PredictionAvailability.Rejected -> "Sinyal tidak cukup"
+    is PredictionAvailability.Rejected -> "Sinyal belum cukup"
     is PredictionAvailability.Unavailable -> "Model belum siap"
     is PredictionAvailability.InferenceError -> "Analisis gagal"
 }

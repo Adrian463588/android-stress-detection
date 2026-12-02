@@ -68,7 +68,7 @@ internal fun VerbatimCaptureControls(
     Column(modifier.padding(vertical = AppSpacing.Compact), verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
         if (workspace.canStop) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val useCompactRow = maxWidth >= 336.dp && fontScale < 1.5f
+                val useCompactRow = maxWidth >= (if (isPaused) 368.dp else 348.dp) && fontScale < 1.3f
                 if (useCompactRow) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -77,8 +77,8 @@ internal fun VerbatimCaptureControls(
                         OutlinedButton(
                             onClick = onPauseOrResume,
                             enabled = workspace.canPause,
-                            contentPadding = PaddingValues(horizontal = AppSpacing.Compact),
-                            modifier = Modifier.weight(0.9f).heightIn(min = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 6.dp),
+                            modifier = Modifier.weight(if (isPaused) 1.04f else 0.78f).heightIn(min = 48.dp)
                         ) {
                             Icon(
                                 if (isPaused) Icons.Default.PlayArrow else Icons.Default.Pause,
@@ -86,19 +86,29 @@ internal fun VerbatimCaptureControls(
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
-                            Text(pauseLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                pauseLabel,
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         if (onBookmark != null) {
                             OutlinedButton(
                                 onClick = onBookmark,
                                 enabled = workspace.canAnnotate,
                                 colors = ButtonDefaults.outlinedButtonColors(contentColor = clinical.marker),
-                                contentPadding = PaddingValues(horizontal = AppSpacing.Compact),
-                                modifier = Modifier.weight(0.95f).heightIn(min = 48.dp)
+                                contentPadding = PaddingValues(horizontal = 6.dp),
+                                modifier = Modifier.weight(0.80f).heightIn(min = 48.dp)
                             ) {
                                 Icon(Icons.Default.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Tandai", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "Tandai",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                         Button(
@@ -107,12 +117,17 @@ internal fun VerbatimCaptureControls(
                                 containerColor = clinical.recording,
                                 contentColor = MaterialTheme.colorScheme.onError
                             ),
-                            contentPadding = PaddingValues(horizontal = AppSpacing.Small),
-                            modifier = Modifier.weight(if (onBookmark != null) 1.35f else 1f).heightIn(min = 48.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.weight(if (onBookmark != null) 1.44f else 1f).heightIn(min = 48.dp)
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Stop & simpan", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "Hentikan & simpan",
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 } else {
@@ -142,7 +157,7 @@ internal fun VerbatimCaptureControls(
                             ),
                             modifier = Modifier.heightIn(min = 48.dp)
                         ) {
-                            Text("Stop & simpan")
+                            Text("Hentikan & simpan")
                         }
                     }
                 }
@@ -163,9 +178,14 @@ internal fun VerbatimArchiveActions(
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
     onExportResearch: (() -> Unit)? = null,
-    onExportTemperatureCsv: (() -> Unit)? = null
+    onExportTemperatureCsv: (() -> Unit)? = null,
+    onExportPdf: (() -> Unit)? = null,
+    onExportPpiCsv: (() -> Unit)? = null,
+    onExportPrvWindowsCsv: (() -> Unit)? = null
 ) {
     var expanded by rememberSaveable(workspace.state.selectedSessionId) { mutableStateOf(false) }
+    val hasPrv = workspace.state.selectedSession?.prvAnalyses?.isNotEmpty() == true ||
+        workspace.state.liveBiosignal.monitor.detailedPrvByChannel.isNotEmpty()
     Column(modifier) {
         Button(onClick = onExportText, enabled = workspace.canExportText, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
             Text(if (workspace.state.isExporting) "Mengekspor…" else "Unduh transkrip TXT")
@@ -177,8 +197,31 @@ internal fun VerbatimArchiveActions(
         )
         VerbatimDisclosure("Opsi sesi lainnya", expanded, { expanded = it }) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+                if (onExportPdf != null) {
+                    OutlinedButton(onClick = onExportPdf, enabled = workspace.canMutateArchive, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Laporan PDF")
+                    }
+                }
                 OutlinedButton(onClick = onExportZip, enabled = workspace.canExportZip, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Ekspor arsip ZIP")
+                }
+                if (onExportPpiCsv != null) {
+                    OutlinedButton(
+                        onClick = onExportPpiCsv,
+                        enabled = workspace.canMutateArchive && hasPrv,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Ekspor PPI (CSV)")
+                    }
+                }
+                if (onExportPrvWindowsCsv != null) {
+                    OutlinedButton(
+                        onClick = onExportPrvWindowsCsv,
+                        enabled = workspace.canMutateArchive && hasPrv,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Ekspor ringkas PRV (CSV)")
+                    }
                 }
                 if (onExportTemperatureCsv != null) {
                     OutlinedButton(

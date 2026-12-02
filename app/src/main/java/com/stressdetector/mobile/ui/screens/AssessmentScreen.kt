@@ -138,7 +138,6 @@ import com.stressdetector.mobile.domain.assessment.PsychometricInstrumentRegistr
 import com.stressdetector.mobile.domain.assessment.ScoreOperation
 import com.stressdetector.mobile.domain.assessment.toCounselorDiscussionPrompt
 import com.stressdetector.mobile.domain.assessment.toGuideDiscussionPrompt
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
 import com.stressdetector.mobile.ui.components.CatalogSearchSection
 import com.stressdetector.mobile.ui.viewmodels.AssessmentUiState
@@ -358,7 +357,7 @@ private fun LazyListScope.catalogContent(
                                     Text(
                                         text = "${saved.resolvedValidityStatus().displayLabel} · ${saved.resolvedReviewStatus().displayLabel}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = AppPalette.Primary,
+                                        color = MaterialTheme.colorScheme.primary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -1031,12 +1030,12 @@ private fun AssessmentOverview(
                     )
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = AppPalette.Primary.copy(alpha = 0.16f)
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = instrumentSpec.implementationStatus.displayLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            color = AppPalette.Primary,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                         )
                     }
@@ -1358,7 +1357,7 @@ private fun LazyListScope.markedScoreForm(entry: AssessmentScoreEntry, state: As
                     placeholder = { Text("${field.minimum} - ${field.maximum}") },
                     trailingIcon = {
                         if (isValid) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Valid", tint = AppPalette.Primary)
+                            Icon(Icons.Default.CheckCircle, contentDescription = "Valid", tint = MaterialTheme.colorScheme.primary)
                         } else if (isError) {
                             Icon(Icons.Default.ErrorOutline, contentDescription = "Di luar rentang", tint = MaterialTheme.colorScheme.error)
                         }
@@ -1397,7 +1396,7 @@ private fun LazyListScope.markedScoreForm(entry: AssessmentScoreEntry, state: As
                         Icon(
                             Icons.Default.CheckCircle,
                             contentDescription = null,
-                            tint = AppPalette.Primary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(AppSpacing.Compact))
@@ -1405,7 +1404,7 @@ private fun LazyListScope.markedScoreForm(entry: AssessmentScoreEntry, state: As
                             text = "Semua subtes valid! Siap untuk dikalkulasi dan dianalisis.",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = AppPalette.Primary
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
                 } else {

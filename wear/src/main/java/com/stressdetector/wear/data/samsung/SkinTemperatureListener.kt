@@ -81,7 +81,16 @@ internal class SkinTemperatureListener(
     private val onStatusUpdate: (String) -> Unit = {}
 ) {
     private val started = AtomicBoolean(false)
+    private val firstReceiptLogged = AtomicBoolean(false)
     private val normalizer = SensorTimestampNormalizer(SensorTimestampContract.SAMSUNG_HEALTH_EPOCH_MILLIS)
+
+    private val periodicFlushRunnable = object : Runnable {
+        override fun run() {
+            if (!started.get()) return
+            runCatching { tracker.flush() }
+            sensorHandler.postDelayed(this, PERIODIC_FLUSH_INTERVAL_MS)
+        }
+    }
 
     private val eventListener = object : HealthTracker.TrackerEventListener {
         override fun onDataReceived(list: MutableList<DataPoint>) {
@@ -108,6 +117,12 @@ internal class SkinTemperatureListener(
                 normalizer = normalizer
             )
             if (parsed.isNotEmpty()) {
+                if (firstReceiptLogged.compareAndSet(false, true)) {
+                    onStatusUpdate(
+                        "SKIN_TEMP_RECEIVED:count=${parsed.size},valid=${parsed.count { it.isValid }}," +
+                            "status=${raw.firstOrNull()?.status}"
+                    )
+                }
                 onReadings(parsed)
             }
         }
@@ -121,10 +136,14 @@ internal class SkinTemperatureListener(
 
     fun start() {
         if (!started.compareAndSet(false, true)) return
+        firstReceiptLogged.set(false)
         sensorHandler.post {
             if (!started.get()) return@post
             runCatching { tracker.setEventListener(eventListener) }
-                .onSuccess { onStatusUpdate("SKIN_TEMP_ACTIVE") }
+                .onSuccess {
+                    onStatusUpdate("SKIN_TEMP_ACTIVE")
+                    sensorHandler.postDelayed(periodicFlushRunnable, PERIODIC_FLUSH_INTERVAL_MS)
+                }
                 .onFailure { error ->
                     started.set(false)
                     onStatusUpdate("SKIN_TEMP_START_FAILED:${error.message ?: "unknown"}")
@@ -135,7 +154,14 @@ internal class SkinTemperatureListener(
     fun stop() {
         if (!started.compareAndSet(true, false)) return
         sensorHandler.post {
+            sensorHandler.removeCallbacks(periodicFlushRunnable)
+            runCatching { tracker.flush() }
             runCatching { tracker.unsetEventListener() }
         }
+    }
+
+    private companion object {
+        // Bounded periodic flush supports Samsung screen-off batching without tight polling.
+        const val PERIODIC_FLUSH_INTERVAL_MS = 30_000L
     }
 }

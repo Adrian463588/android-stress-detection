@@ -72,8 +72,8 @@ import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.stressdetector.mobile.domain.assessment.AssessmentForm
 import com.stressdetector.mobile.domain.assessment.RorschachResponseDraft
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
+import com.stressdetector.mobile.ui.clinicalColors
 import java.util.Locale
 
 private val RORSCHACH_GSON = Gson()
@@ -165,13 +165,17 @@ internal fun RorschachAssessmentScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = if (totalR >= 14) AppPalette.Primary.copy(alpha = 0.2f) else AppPalette.Warning.copy(alpha = 0.2f)
+                    color = if (totalR >= 14) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.clinicalColors.marker.copy(alpha = 0.2f)
+                    }
                 ) {
                     Text(
                         text = "R = $totalR",
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (totalR >= 14) AppPalette.Primary else AppPalette.Warning,
+                        color = if (totalR >= 14) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.clinicalColors.marker,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                     )
                 }
@@ -192,15 +196,20 @@ internal fun RorschachAssessmentScreen(
             if (totalR < 14) {
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = AppPalette.Warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, AppPalette.Warning.copy(alpha = 0.5f)),
+                    color = MaterialTheme.clinicalColors.marker.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, MaterialTheme.clinicalColors.marker.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier.padding(AppSpacing.Compact),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Default.Warning, contentDescription = null, tint = AppPalette.Warning, modifier = Modifier.size(18.dp))
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = MaterialTheme.clinicalColors.marker,
+                            modifier = Modifier.size(18.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = "Minimum standar validitas R >= 14 respons (saat ini R = $totalR). Tambahkan respons di kartu mana pun.",
@@ -280,6 +289,7 @@ internal fun RorschachAssessmentScreen(
                         modifier = Modifier.fillMaxSize().padding(8.dp)
                     )
                 } ?: Text("Gambar Kartu $cardNumber tidak tersedia", color = Color.DarkGray)
+                val drawAccent = MaterialTheme.clinicalColors.physiologicalChart
                 if (activeAnnotations.isNotEmpty() || liveAnnotationStroke.isNotEmpty()) {
                     Canvas(Modifier.fillMaxSize()) {
                         fun drawAnno(pts: List<WarteggNormalizedPoint>) {
@@ -290,7 +300,7 @@ internal fun RorschachAssessmentScreen(
                             }
                             drawPath(
                                 path = path,
-                                color = Color(0xFF10B981),
+                                color = drawAccent,
                                 style = Stroke(width = 4f, cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                         }
@@ -307,7 +317,7 @@ internal fun RorschachAssessmentScreen(
                     text = "Anotasi K$cardNumber: ${annoMetrics.strokeCount} goresan" +
                         (annoMetrics.meanPressure?.let { String.format(Locale.US, " · tekanan=%.2f", it) } ?: ""),
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppPalette.Primary
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -437,7 +447,7 @@ internal fun RorschachAssessmentScreen(
                                     if (resp.popular) "P" else null
                                 ).joinToString(" · ")
                                 if (codingTag.isNotBlank()) {
-                                    Text(codingTag, style = MaterialTheme.typography.labelSmall, color = AppPalette.Primary)
+                                    Text(codingTag, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 }
                             }
                             IconButton(

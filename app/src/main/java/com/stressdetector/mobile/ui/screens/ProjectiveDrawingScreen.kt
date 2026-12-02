@@ -75,8 +75,8 @@ import com.google.gson.reflect.TypeToken
 import com.stressdetector.mobile.domain.assessment.AssessmentInstrument
 import com.stressdetector.mobile.domain.assessment.ProjectivePanelDraft
 import com.stressdetector.mobile.domain.assessment.WarteggNormalizedPoint
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
+import com.stressdetector.mobile.ui.clinicalColors
 import java.util.Locale
 import kotlin.math.hypot
 import kotlinx.coroutines.delay
@@ -314,8 +314,8 @@ internal fun ProjectiveCanvasToolbar(
                     onClick = { onInputFilterChange(mode) },
                     label = { Text(mode.label, maxLines = 1, softWrap = false) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = AppPalette.Primary.copy(alpha = 0.2f),
-                        selectedLabelColor = AppPalette.Primary
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
                     ),
                     modifier = Modifier.heightIn(min = 48.dp)
                 )
@@ -325,8 +325,8 @@ internal fun ProjectiveCanvasToolbar(
                 onClick = { onEraserToggle(!eraserActive) },
                 label = { Text(if (eraserActive) "Penghapus Aktif" else "Penghapus", maxLines = 1, softWrap = false) },
                 colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AppPalette.Warning.copy(alpha = 0.2f),
-                    selectedLabelColor = AppPalette.Warning
+                    selectedContainerColor = MaterialTheme.clinicalColors.marker.copy(alpha = 0.2f),
+                    selectedLabelColor = MaterialTheme.clinicalColors.marker
                 ),
                 modifier = Modifier.heightIn(min = 48.dp)
             )
@@ -474,14 +474,14 @@ internal fun ProjectiveDrawingScreen(
                     Text(
                         text = capabilities.badgeText(),
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (stylusDetected) AppPalette.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (stylusDetected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Text(
                     text = "$completedCount / ${panelLabels.size}",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = AppPalette.Primary
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -499,10 +499,10 @@ internal fun ProjectiveDrawingScreen(
                         selected = isSelected,
                         onClick = { selectedPanel = idx },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (isSelected) AppPalette.Primary.copy(alpha = 0.2f) else MaterialTheme.colorScheme.surfaceVariant,
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
                         border = BorderStroke(
                             if (isSelected) 2.dp else 1.dp,
-                            if (isSelected) AppPalette.Primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                            if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
                         ),
                         modifier = Modifier.weight(1f).heightIn(min = 48.dp)
                     ) {
@@ -515,7 +515,7 @@ internal fun ProjectiveDrawingScreen(
                             Text(
                                 text = draft?.drawOrder?.let { "#$it" } ?: if (filled) "✓" else "Kosong",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (filled) AppPalette.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }

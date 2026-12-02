@@ -43,7 +43,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,19 +53,15 @@ import com.stressdetector.mobile.domain.engine.AssessmentRecommendationBubblePay
 import com.stressdetector.mobile.domain.engine.AssessmentResultBubblePayload
 import com.stressdetector.mobile.domain.engine.GoalSuggestionPayload
 import com.stressdetector.mobile.domain.engine.JournalBubblePayload
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
 
 @Composable
 @Suppress("FunctionNaming")
-internal fun AdaptiveJournalPromptCard(
-    payload: JournalBubblePayload,
-    onStartJournal: (JournalBubblePayload) -> Unit
-) {
+internal fun AdaptiveJournalPromptCard(payload: JournalBubblePayload, onStartJournal: (JournalBubblePayload) -> Unit) {
     Spacer(Modifier.height(AppSpacing.Small))
     Card(
-        colors = CardDefaults.cardColors(containerColor = AppPalette.SurfaceElevated),
-        border = BorderStroke(1.dp, AppPalette.Primary.copy(alpha = 0.4f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -81,26 +76,26 @@ internal fun AdaptiveJournalPromptCard(
                 Icon(
                     imageVector = Icons.Default.EditNote,
                     contentDescription = null,
-                    tint = AppPalette.Primary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = payload.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = AppPalette.TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = payload.estimatedMinutes,
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppPalette.TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             Text(
                 text = payload.description,
                 style = MaterialTheme.typography.bodySmall,
-                color = AppPalette.TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (payload.completedEntryId == null) {
                 Button(
@@ -119,13 +114,13 @@ internal fun AdaptiveJournalPromptCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = AppPalette.Primary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "Refleksi harian tersimpan",
                         style = MaterialTheme.typography.labelMedium,
-                        color = AppPalette.Primary,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -136,14 +131,11 @@ internal fun AdaptiveJournalPromptCard(
 
 @Composable
 @Suppress("FunctionNaming")
-internal fun AdaptiveGoalSuggestionCard(
-    payload: GoalSuggestionPayload,
-    onAcceptGoal: (GoalSuggestionPayload) -> Unit
-) {
+internal fun AdaptiveGoalSuggestionCard(payload: GoalSuggestionPayload, onAcceptGoal: (GoalSuggestionPayload) -> Unit) {
     Spacer(Modifier.height(AppSpacing.Small))
     Card(
-        colors = CardDefaults.cardColors(containerColor = AppPalette.SurfaceElevated),
-        border = BorderStroke(1.dp, AppPalette.Secondary.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -158,27 +150,27 @@ internal fun AdaptiveGoalSuggestionCard(
                 Icon(
                     imageVector = Icons.Default.Flag,
                     contentDescription = null,
-                    tint = AppPalette.Secondary,
+                    tint = MaterialTheme.colorScheme.secondary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = payload.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
-                    color = AppPalette.TextPrimary,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
             }
             Text(
                 text = "${payload.category} · ${payload.cadence} (${payload.targetCount}x)",
                 style = MaterialTheme.typography.labelSmall,
-                color = AppPalette.TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (payload.rationale.isNotBlank()) {
                 Text(
                     text = payload.rationale,
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppPalette.TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             if (!payload.accepted) {
@@ -194,7 +186,7 @@ internal fun AdaptiveGoalSuggestionCard(
                 Text(
                     text = "Aktif di target kebiasaan harian",
                     style = MaterialTheme.typography.labelMedium,
-                    color = AppPalette.Primary,
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -213,8 +205,8 @@ internal fun AdaptiveAssessmentRecommendationCard(
 ) {
     Spacer(Modifier.height(AppSpacing.Small))
     Card(
-        colors = CardDefaults.cardColors(containerColor = AppPalette.SurfaceElevated),
-        border = BorderStroke(1.dp, AppPalette.Primary.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -226,15 +218,15 @@ internal fun AdaptiveAssessmentRecommendationCard(
                 text = payload.instrumentTitle,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = AppPalette.TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = payload.purpose,
                 style = MaterialTheme.typography.bodySmall,
-                color = AppPalette.TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Surface(
-                color = AppPalette.Background.copy(alpha = 0.65f),
+                color = MaterialTheme.colorScheme.surfaceVariant,
                 shape = RoundedCornerShape(8.dp)
             ) {
                 Column(
@@ -244,17 +236,17 @@ internal fun AdaptiveAssessmentRecommendationCard(
                     Text(
                         text = "Alasan: ${payload.rationale}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = AppPalette.TextPrimary
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
                         text = "Kelayakan: ${payload.eligibilityNote}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = AppPalette.TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = "Estimasi durasi: ${payload.estimatedDuration}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = AppPalette.TextSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
@@ -263,12 +255,12 @@ internal fun AdaptiveAssessmentRecommendationCard(
                 "DEFERRED" -> Text(
                     text = "Ditunda sementara. Anda dapat membukanya kapan saja melalui Bank Psikotes.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppPalette.TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 "DECLINED" -> Text(
                     text = "Dilewati atas pilihan Anda.",
                     style = MaterialTheme.typography.labelSmall,
-                    color = AppPalette.TextSecondary
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 else -> {
                     Button(
@@ -310,14 +302,11 @@ internal fun AdaptiveAssessmentRecommendationCard(
 
 @Composable
 @Suppress("FunctionNaming")
-internal fun AdaptiveAssessmentResultCard(
-    payload: AssessmentResultBubblePayload,
-    onOpenDetail: (String) -> Unit
-) {
+internal fun AdaptiveAssessmentResultCard(payload: AssessmentResultBubblePayload, onOpenDetail: (String) -> Unit) {
     Spacer(Modifier.height(AppSpacing.Small))
     Card(
-        colors = CardDefaults.cardColors(containerColor = AppPalette.SurfaceElevated),
-        border = BorderStroke(1.dp, AppPalette.Primary.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
         shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -332,25 +321,25 @@ internal fun AdaptiveAssessmentResultCard(
                 Icon(
                     imageVector = Icons.Default.VerifiedUser,
                     contentDescription = null,
-                    tint = AppPalette.Primary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
                     text = "${payload.instrumentTitle} · Hasil Tersimpan",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = AppPalette.TextPrimary
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
             Text(
                 text = "Skor deterministik: ${payload.primaryScoreSummary}",
                 style = MaterialTheme.typography.bodySmall,
-                color = AppPalette.TextPrimary
+                color = MaterialTheme.colorScheme.onSurface
             )
             Text(
                 text = "${payload.validityLabel} · ${payload.reviewLabel}",
                 style = MaterialTheme.typography.labelSmall,
-                color = AppPalette.TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             OutlinedButton(
                 onClick = { onOpenDetail(payload.instrumentId) },

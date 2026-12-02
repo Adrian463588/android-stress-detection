@@ -155,6 +155,24 @@ interface SkinTemperatureDao {
 }
 
 @Dao
+interface PrvAnalysisDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(analyses: List<PrvAnalysisEntity>)
+
+    @Query("SELECT * FROM prv_analyses WHERE sessionId = :sessionId ORDER BY rangeStartElapsedMs ASC, channel ASC")
+    fun observeForSession(sessionId: String): Flow<List<PrvAnalysisEntity>>
+
+    @Query("SELECT * FROM prv_analyses WHERE sessionId = :sessionId ORDER BY rangeStartElapsedMs ASC, channel ASC")
+    suspend fun getForSessionOnce(sessionId: String): List<PrvAnalysisEntity>
+
+    @Query("SELECT * FROM prv_analyses ORDER BY createdAtMillis DESC, rangeStartElapsedMs ASC")
+    fun observeAll(): Flow<List<PrvAnalysisEntity>>
+
+    @Query("DELETE FROM prv_analyses WHERE sessionId = :sessionId")
+    suspend fun deleteForSession(sessionId: String)
+}
+
+@Dao
 interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertChatSession(session: ChatSessionEntity)

@@ -294,7 +294,7 @@ private fun finalizationNotice(state: StressSessionFinalizationState): String? =
     is StressSessionFinalizationState.ResultReady -> state.warning?.let {
         "Hasil tersedia; penyimpanan belum selesai: $it"
     } ?: "Hasil sesi tersedia."
-    is StressSessionFinalizationState.InsufficientSignal -> "Sinyal tidak cukup untuk menentukan hasil. Periksa detail teknis."
+    is StressSessionFinalizationState.InsufficientSignal -> "Sinyal belum cukup untuk menentukan hasil. Periksa detail teknis."
     is StressSessionFinalizationState.Failed -> "Finalisasi gagal: ${state.reason}"
     is StressSessionFinalizationState.TimedOut -> "Finalisasi melebihi batas waktu: ${state.stage.name}"
 }

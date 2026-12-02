@@ -27,7 +27,8 @@ data class VerbatimImportedSessionRecord(
     val events: List<com.stressdetector.mobile.data.db.DivergenceEventEntity>,
     val annotations: List<com.stressdetector.mobile.data.db.AnnotationEntity>,
     val temperatureSamples: List<SkinTemperatureObservation>,
-    val aiSummaryText: String?
+    val aiSummaryText: String?,
+    val prvAnalyses: List<com.stressdetector.mobile.data.db.PrvAnalysisEntity> = emptyList()
 )
 
 data class VerbatimSessionSummary(
@@ -43,12 +44,14 @@ data class VerbatimSessionSummary(
     val audioGaps: List<AudioGap> = emptyList(),
     val audioDurationMs: Long = 0L,
     val watchWearerRole: String = "CLIENT",
-    val languageCode: String = "id"
+    val languageCode: String = "id",
+    val sessionProtocol: String = "COUNSELING"
 )
 
 data class VerbatimSessionDetail(
     val summary: VerbatimSessionSummary,
     val transcript: List<SpeechSegment>,
     val divergenceEvents: List<com.stressdetector.mobile.data.db.DivergenceEventEntity>,
-    val skinTemperatureSamples: List<SkinTemperatureObservation> = emptyList()
+    val skinTemperatureSamples: List<SkinTemperatureObservation> = emptyList(),
+    val prvAnalyses: List<com.stressdetector.mobile.signal.DetailedPrvReport> = emptyList()
 )

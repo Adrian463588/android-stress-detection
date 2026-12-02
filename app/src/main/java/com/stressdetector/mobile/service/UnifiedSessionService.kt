@@ -37,8 +37,19 @@ class UnifiedSessionService : LifecycleService() {
         super.onCreate()
         unifiedSessionEngine = AppLocator.unifiedSessionEngine(applicationContext)
         if (!unifiedSessionEngine.isSessionActive.value) {
+            cancelSessionNotification()
             recoveryJob = lifecycleScope.launch {
                 AppLocator.unifiedSessionRepository(applicationContext).recoverInterruptedSessions()
+            }
+        }
+        lifecycleScope.launch {
+            unifiedSessionEngine.isSessionActive.collect { active ->
+                if (!active && isServiceStarted) {
+                    isServiceStarted = false
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    cancelSessionNotification()
+                    stopSelf()
+                }
             }
         }
     }
@@ -46,7 +57,20 @@ class UnifiedSessionService : LifecycleService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
 
-        when (intent?.action) {
+        if (intent == null) {
+            lifecycleScope.launch {
+                commandMutex.withLock {
+                    if (!isServiceStarted && !unifiedSessionEngine.isSessionActive.value) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        cancelSessionNotification()
+                        stopSelf()
+                    }
+                }
+            }
+            return START_NOT_STICKY
+        }
+
+        when (intent.action) {
             ACTION_START_SESSION -> {
                 lifecycleScope.launch {
                     runCommandOnce(intent.commandId()) {
@@ -57,8 +81,9 @@ class UnifiedSessionService : LifecycleService() {
                 }
             }
             ACTION_STOP_SESSION -> {
+                val requestedSessionId = intent.getStringExtra(EXTRA_SESSION_ID)
                 lifecycleScope.launch {
-                    runCommandOnce(intent.commandId()) { stopSessionService() }
+                    runCommandOnce(intent.commandId()) { stopSessionService(requestedSessionId) }
                 }
             }
             ACTION_PAUSE_SESSION -> lifecycleScope.launch {
@@ -75,7 +100,7 @@ class UnifiedSessionService : LifecycleService() {
             }
         }
 
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private suspend fun startSessionService(intent: Intent) {
@@ -83,8 +108,12 @@ class UnifiedSessionService : LifecycleService() {
 
         try {
             createNotificationChannel()
+            val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
+                ?: throw SecurityException("Missing session ID.")
+            val userId = intent.getStringExtra(EXTRA_USER_ID)
+                ?: throw SecurityException("Missing user ID.")
             val monitoringEnabled = intent.getBooleanExtra(EXTRA_MONITORING_ENABLED, false)
-            val notification = buildNotification(monitoringEnabled)
+            val notification = buildNotification(sessionId, monitoringEnabled)
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -96,10 +125,6 @@ class UnifiedSessionService : LifecycleService() {
                 startForeground(NOTIFICATION_ID, notification)
             }
 
-            val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
-                ?: throw SecurityException("Missing session ID.")
-            val userId = intent.getStringExtra(EXTRA_USER_ID)
-                ?: throw SecurityException("Missing user ID.")
             val recordingConsent = getConsentToken(intent, "recording")
             val monitoringConsent = if (monitoringEnabled) getConsentToken(intent, "monitoring") else null
             unifiedSessionEngine.startSession(
@@ -114,13 +139,15 @@ class UnifiedSessionService : LifecycleService() {
                     ?.let(AudioInputSource::Imported)
                     ?: AudioInputSource.Microphone,
                 monitoringEnabled = monitoringEnabled,
-                watchWearerRole = intent.getStringExtra(EXTRA_WATCH_WEARER_ROLE).orEmpty().ifBlank { "CLIENT" }
+                watchWearerRole = intent.getStringExtra(EXTRA_WATCH_WEARER_ROLE).orEmpty().ifBlank { "CLIENT" },
+                sessionProtocol = intent.getStringExtra(EXTRA_SESSION_PROTOCOL).orEmpty().ifBlank { "COUNSELING" }
             )
             isServiceStarted = true
         } catch (e: Exception) {
             unifiedSessionEngine.reportOperationError(e.message ?: "Sesi tidak dapat dimulai.")
             isServiceStarted = false
             stopForeground(STOP_FOREGROUND_REMOVE)
+            cancelSessionNotification()
             stopSelf()
         }
     }
@@ -140,9 +167,26 @@ class UnifiedSessionService : LifecycleService() {
         }
     }
 
-    private suspend fun stopSessionService() {
-        if (!isServiceStarted && !unifiedSessionEngine.isSessionActive.value) return
+    private suspend fun stopSessionService(requestedSessionId: String?) {
+        val decision = UnifiedSessionStopPolicy.decide(
+            isServiceStarted = isServiceStarted,
+            isEngineSessionActive = unifiedSessionEngine.isSessionActive.value,
+            activeSessionId = unifiedSessionEngine.activeSessionId(),
+            requestedSessionId = requestedSessionId
+        )
+        when (decision) {
+            UnifiedSessionStopDecision.IGNORE_STALE_FOR_DIFFERENT_ACTIVE_SESSION -> return
+            UnifiedSessionStopDecision.CLEAR_ORPHANED_NOTIFICATION_ONLY -> {
+                isServiceStarted = false
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                cancelSessionNotification()
+                stopSelf()
+                return
+            }
+            UnifiedSessionStopDecision.STOP_ACTIVE_SESSION -> Unit
+        }
 
+        postStoppingNotification()
         try {
             unifiedSessionEngine.stopSession()
         } catch (e: Exception) {
@@ -150,8 +194,32 @@ class UnifiedSessionService : LifecycleService() {
         } finally {
             isServiceStarted = false
             stopForeground(STOP_FOREGROUND_REMOVE)
+            cancelSessionNotification()
             stopSelf()
         }
+    }
+
+    override fun onDestroy() {
+        if (!unifiedSessionEngine.isSessionActive.value) {
+            cancelSessionNotification()
+        }
+        super.onDestroy()
+    }
+
+    private fun cancelSessionNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        manager?.cancel(NOTIFICATION_ID)
+    }
+
+    private fun postStoppingNotification() {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Verbatim+")
+            .setContentText("Menghentikan & menyimpan sesi…")
+            .setSmallIcon(com.stressdetector.mobile.R.drawable.ic_verbatim_notification)
+            .setOngoing(false)
+            .build()
+        manager.notify(NOTIFICATION_ID, notification)
     }
 
     private fun createNotificationChannel() {
@@ -166,7 +234,7 @@ class UnifiedSessionService : LifecycleService() {
         manager.createNotificationChannel(channel)
     }
 
-    private fun buildNotification(monitoringEnabled: Boolean): Notification {
+    private fun buildNotification(sessionId: String, monitoringEnabled: Boolean): Notification {
         val pendingIntent = PendingIntent.getActivity(
             this,
             0,
@@ -174,14 +242,15 @@ class UnifiedSessionService : LifecycleService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        val stopIntent = Intent(this, UnifiedSessionService::class.java).apply {
-            action = ACTION_STOP_SESSION
+        val stopIntent = Intent(this, UnifiedSessionNotificationReceiver::class.java).apply {
+            action = ACTION_NOTIFICATION_STOP
+            putExtra(EXTRA_SESSION_ID, sessionId)
         }
-        val stopPendingIntent = PendingIntent.getService(
+        val stopPendingIntent = PendingIntent.getBroadcast(
             this,
-            1,
+            STOP_NOTIFICATION_REQUEST_CODE,
             stopIntent,
-            PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
@@ -189,7 +258,7 @@ class UnifiedSessionService : LifecycleService() {
             .setContentText(if (monitoringEnabled) "Rekaman dan PPG lokal berjalan" else "Rekaman dan analisis audio lokal berjalan")
             .setSmallIcon(com.stressdetector.mobile.R.drawable.ic_verbatim_notification)
             .setContentIntent(pendingIntent)
-            .addAction(android.R.drawable.ic_media_pause, "Stop", stopPendingIntent)
+            .addAction(android.R.drawable.ic_media_pause, "Hentikan & simpan", stopPendingIntent)
             .setOngoing(true)
             .build()
     }
@@ -212,11 +281,13 @@ class UnifiedSessionService : LifecycleService() {
     private fun Intent?.commandId(): String? = this?.getStringExtra(EXTRA_COMMAND_ID)
 
     companion object {
-        private const val CHANNEL_ID = "session_channel"
-        private const val NOTIFICATION_ID = 1001
+        internal const val CHANNEL_ID = "session_channel"
+        internal const val NOTIFICATION_ID = 1001
+        private const val STOP_NOTIFICATION_REQUEST_CODE = 1002
 
         const val ACTION_START_SESSION = "ACTION_START_SESSION"
         const val ACTION_STOP_SESSION = "ACTION_STOP_SESSION"
+        const val ACTION_NOTIFICATION_STOP = "com.stressdetector.mobile.action.NOTIFICATION_STOP_SESSION"
         const val ACTION_PAUSE_SESSION = "ACTION_PAUSE_SESSION"
         const val ACTION_RESUME_SESSION = "ACTION_RESUME_SESSION"
         const val EXTRA_COMMAND_ID = "EXTRA_COMMAND_ID"
@@ -227,6 +298,7 @@ class UnifiedSessionService : LifecycleService() {
         const val EXTRA_AUDIO_URI = "EXTRA_AUDIO_URI"
         const val EXTRA_MONITORING_ENABLED = "EXTRA_MONITORING_ENABLED"
         const val EXTRA_WATCH_WEARER_ROLE = "EXTRA_WATCH_WEARER_ROLE"
+        const val EXTRA_SESSION_PROTOCOL = "EXTRA_SESSION_PROTOCOL"
         private const val MAX_PROCESSED_COMMANDS = 64
 
         fun putConsentToken(intent: Intent, prefix: String, token: ConsentToken) {

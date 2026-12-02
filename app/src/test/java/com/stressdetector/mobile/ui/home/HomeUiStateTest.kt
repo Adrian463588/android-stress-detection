@@ -257,7 +257,7 @@ class HomeUiStateTest {
         )
 
         assertEquals(HomeSessionStatus.INSUFFICIENT_SIGNAL, state.status)
-        assertEquals("Sinyal tidak cukup untuk menentukan hasil. Periksa detail teknis.", state.notice)
+        assertEquals("Sinyal belum cukup untuk menentukan hasil. Periksa detail teknis.", state.notice)
     }
 
     @Test

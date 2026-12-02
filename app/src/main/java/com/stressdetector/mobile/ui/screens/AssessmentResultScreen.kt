@@ -64,8 +64,8 @@ import com.stressdetector.mobile.domain.assessment.AssessmentVisualizationMapper
 import com.stressdetector.mobile.domain.assessment.ExaminerReviewStatus
 import com.stressdetector.mobile.domain.assessment.InstrumentImplementationStatus
 import com.stressdetector.mobile.domain.assessment.toCounselorDiscussionPrompt
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
+import com.stressdetector.mobile.ui.clinicalColors
 import com.stressdetector.mobile.ui.components.AssessmentVisualizationCard
 import com.stressdetector.mobile.ui.viewmodels.AssessmentUiState
 import java.text.SimpleDateFormat
@@ -115,7 +115,7 @@ internal fun AssessmentResultPanel(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = AppPalette.Primary,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(Modifier.width(AppSpacing.Compact))
@@ -142,26 +142,30 @@ internal fun AssessmentResultPanel(
                 horizontalArrangement = Arrangement.spacedBy(AppSpacing.Compact),
                 verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
             ) {
-                StatusTag("Skoring: ${result.resolvedScoringStatus().displayLabel}", AppPalette.Primary)
+                StatusTag("Skoring: ${result.resolvedScoringStatus().displayLabel}", MaterialTheme.colorScheme.primary)
                 StatusTag(
                     "Validitas: ${result.resolvedValidityStatus().displayLabel}",
                     when (result.resolvedValidityStatus()) {
-                        AssessmentValidityStatus.VALID -> AppPalette.Primary
-                        AssessmentValidityStatus.INVALID -> AppPalette.Error
-                        else -> AppPalette.Warning
+                        AssessmentValidityStatus.VALID -> MaterialTheme.colorScheme.primary
+                        AssessmentValidityStatus.INVALID -> MaterialTheme.colorScheme.error
+                        else -> MaterialTheme.clinicalColors.marker
                     }
                 )
                 StatusTag(
                     "Review: ${result.resolvedReviewStatus().displayLabel}",
-                    if (result.resolvedReviewStatus() == ExaminerReviewStatus.APPROVED) AppPalette.Primary else AppPalette.Secondary
+                    if (result.resolvedReviewStatus() == ExaminerReviewStatus.APPROVED) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    }
                 )
             }
 
             if (result.validityWarnings.isNotEmpty() || result.isLegacyUnverified()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = AppPalette.Warning.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, AppPalette.Warning.copy(alpha = 0.6f)),
+                    color = MaterialTheme.clinicalColors.marker.copy(alpha = 0.14f),
+                    border = BorderStroke(1.dp, MaterialTheme.clinicalColors.marker.copy(alpha = 0.6f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -169,13 +173,18 @@ internal fun AssessmentResultPanel(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = AppPalette.Warning, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = MaterialTheme.clinicalColors.marker,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(
                                 "Pemeriksaan Validitas & Keselamatan",
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
-                                color = AppPalette.Warning
+                                color = MaterialTheme.clinicalColors.marker
                             )
                         }
                         if (result.isLegacyUnverified()) {
@@ -243,7 +252,7 @@ internal fun AssessmentResultPanel(
                         text = baselineReport.constructMeaning,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = AppPalette.Primary
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(baselineReport.resultInterpretation, style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -285,7 +294,12 @@ internal fun AssessmentResultPanel(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.VerifiedUser, contentDescription = null, tint = AppPalette.Secondary, modifier = Modifier.size(18.dp))
+                            Icon(
+                                Icons.Default.VerifiedUser,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text("Review Psikolog & Persetujuan Data", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         }
@@ -350,7 +364,7 @@ internal fun AssessmentResultPanel(
                 Text(
                     text = ineligibilityReason,
                     style = MaterialTheme.typography.bodySmall,
-                    color = AppPalette.Warning
+                    color = MaterialTheme.clinicalColors.marker
                 )
             }
 

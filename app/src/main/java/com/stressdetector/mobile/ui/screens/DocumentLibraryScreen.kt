@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DismissValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -28,10 +27,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismiss
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDismissState
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -256,19 +256,19 @@ fun DocumentLibraryScreen(
                         if (showDialog) {
                             AlertDialog(
                                 onDismissRequest = { showDialog = false },
-                                title = { Text("Delete Document") },
-                                text = { Text("Are you sure you want to delete ${doc.title}?") },
+                                title = { Text("Hapus dokumen") },
+                                text = { Text("Yakin ingin menghapus ${doc.title}?") },
                                 confirmButton = {
                                     TextButton(onClick = {
                                         viewModel.deleteDocument(doc.documentId)
                                         showDialog = false
                                     }) {
-                                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                                        Text("Hapus", color = MaterialTheme.colorScheme.error)
                                     }
                                 },
                                 dismissButton = {
                                     TextButton(onClick = { showDialog = false }) {
-                                        Text("Cancel")
+                                        Text("Batal")
                                     }
                                 }
                             )
@@ -300,9 +300,9 @@ fun DocumentLibraryScreen(
                             )
                         }
 
-                        val dismissState = rememberDismissState(
+                        val dismissState = rememberSwipeToDismissBoxState(
                             confirmValueChange = {
-                                if (it == DismissValue.DismissedToStart || it == DismissValue.DismissedToEnd) {
+                                if (it == SwipeToDismissBoxValue.EndToStart || it == SwipeToDismissBoxValue.StartToEnd) {
                                     showDialog = true
                                     false // Don't dismiss immediately, wait for dialog confirmation
                                 } else {
@@ -311,19 +311,19 @@ fun DocumentLibraryScreen(
                             }
                         )
 
-                        SwipeToDismiss(
+                        SwipeToDismissBox(
                             state = dismissState,
-                            background = {
+                            backgroundContent = {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .padding(vertical = 4.dp),
                                     contentAlignment = Alignment.CenterEnd
                                 ) {
-                                    Text("Delete", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+                                    Text("Hapus", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
                                 }
                             },
-                            dismissContent = {
+                            content = {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
@@ -342,11 +342,11 @@ fun DocumentLibraryScreen(
                                             )
                                         }
                                         val dateStr = SimpleDateFormat(
-                                            "MMM dd, yyyy",
-                                            Locale.getDefault()
+                                            "dd MMM yyyy",
+                                            Locale("id", "ID")
                                         ).format(Date(doc.uploadedAtMillis))
                                         Text(
-                                            text = "Added: $dateStr",
+                                            text = "Ditambahkan: $dateStr",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                                         )

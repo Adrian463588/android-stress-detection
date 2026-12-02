@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.semantics
@@ -44,6 +43,7 @@ import com.stressdetector.mobile.domain.history.HistoryChartArtifact
 import com.stressdetector.mobile.domain.history.HistoryChartSeries
 import com.stressdetector.mobile.domain.history.HistoryResultStatus
 import com.stressdetector.mobile.domain.history.HistoryStatusMapper
+import com.stressdetector.mobile.ui.clinicalColors
 import com.stressdetector.mobile.ui.viewmodels.HistoryDetailUiState
 import com.stressdetector.mobile.ui.viewmodels.HistoryDetailViewModel
 import com.stressdetector.shared.StressLabel
@@ -160,14 +160,14 @@ private fun String.displayChannel(): String = when (this) {
 @Composable
 private fun HistoryStatusChip(status: HistoryResultStatus) {
     val (label, background, foreground) = when (status) {
-        HistoryResultStatus.STRESS -> Triple("Stress", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
+        HistoryResultStatus.STRESS -> Triple("Stres", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
         HistoryResultStatus.NORMAL -> Triple(
             "Normal",
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.onPrimaryContainer
         )
         HistoryResultStatus.INVALID -> Triple(
-            "Invalid",
+            "Tidak valid",
             MaterialTheme.colorScheme.surfaceVariant,
             MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -191,7 +191,9 @@ private fun HistoryChartSection(artifact: HistoryChartArtifact?) {
             Text("Segmen analisis 30–270 detik · hanya sampel yang diterima")
             when {
                 artifact == null -> Text("Grafik sesi tidak tersedia; artefak belum tersimpan.")
-                artifact.series.isEmpty() -> Text("Grafik tidak tersedia: ${artifact.unavailableReason ?: "cleaned core tidak tersedia"}.")
+                artifact.series.isEmpty() -> Text(
+                    "Grafik tidak tersedia: ${historyChartReasonLabel(artifact.unavailableReason)}."
+                )
                 else -> {
                     TextButton(
                         onClick = { expanded = !expanded },
@@ -204,13 +206,29 @@ private fun HistoryChartSection(artifact: HistoryChartArtifact?) {
     }
 }
 
+private fun historyChartReasonLabel(reason: String?): String = when (reason) {
+    null, "cleaned_core_chart_unavailable" -> "data core bersih belum mencukupi"
+    else -> reason
+}
+
 @Composable
 private fun HistorySeriesChart(series: HistoryChartSeries) {
-    val color = if (series.channel.assetSuffix == "ppg_green") Color(0xFF00C98B) else Color(0xFF4D8DFF)
+    val clinical = MaterialTheme.clinicalColors
+    val labelColor = if (series.channel.assetSuffix == "ppg_green") {
+        clinical.physiological
+    } else {
+        clinical.acoustic
+    }
+    val lineColor = if (series.channel.assetSuffix == "ppg_green") {
+        clinical.physiologicalChart
+    } else {
+        clinical.acousticChart
+    }
+    val interpolatedColor = clinical.thermalChart
     val projector = remember { GapAwareHistoryChartProjector() }
     val density = LocalDensity.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(series.channel.assetSuffix.displayChannel(), color = color, fontWeight = FontWeight.Bold)
+        Text(series.channel.assetSuffix.displayChannel(), color = labelColor, fontWeight = FontWeight.Bold)
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val renderWidth = with(density) { maxWidth.roundToPx().coerceAtLeast(1) }
             val projection = remember(series, renderWidth) {
@@ -239,10 +257,10 @@ private fun HistorySeriesChart(series: HistoryChartSeries) {
                         segment.points.drop(1).forEach { point ->
                             path.lineTo(x(point.elapsedMillis), y(point.value))
                         }
-                        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
+                        drawPath(path, lineColor, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()))
                         segment.points.filter { it.interpolated }.forEach { point ->
                             drawCircle(
-                                Color(0xFFFFC107),
+                                interpolatedColor,
                                 radius = 3.dp.toPx(),
                                 center = Offset(x(point.elapsedMillis), y(point.value))
                             )
@@ -286,7 +304,7 @@ private fun ReportSummaryCard(report: StressSessionReportEntity) {
                 )
             } else if (report.evidenceMode == "internal") {
                 Text(
-                    "Model internal · validasi eksternal belum tersedia",
+                    "Dukungan keputusan lokal · bukan diagnosis medis",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold
                 )

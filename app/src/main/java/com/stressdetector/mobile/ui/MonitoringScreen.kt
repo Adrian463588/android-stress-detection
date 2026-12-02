@@ -2,8 +2,10 @@
 
 package com.stressdetector.mobile.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,17 +24,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,12 +50,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.stressdetector.mobile.data.WatchConnectionStatus
 import com.stressdetector.mobile.domain.PpgChartData
 import com.stressdetector.mobile.domain.PpgChartMode
@@ -55,21 +64,11 @@ import com.stressdetector.mobile.ui.components.TransportDiagnosticsCard
 import com.stressdetector.mobile.ui.components.TransportUiState
 import com.stressdetector.mobile.ui.home.RecordingCompanion
 
-// ─── Color tokens ─────────────────────────────────────────────────────────────
-private val NeonEmerald = Color(0xFF10B981)
-private val AlertRed = Color(0xFFEF4444)
-private val OceanBlue = Color(0xFF3B82F6)
-private val DiagnosticRed = Color(0xFFF97316)
-private val DeepSlate = Color(0xFF0F172A)
-private val CharcoalSlate = Color(0xFF1E293B)
-private val SlateCard = Color(0xFF263447)
-private val GridLine = Color(0xFF334155)
-private val WarnAmber = Color(0xFFF59E0B)
-private val TextPrimary = Color(0xFFF1F5F9)
-private val TextSecondary = Color(0xFF94A3B8)
-
-// ─── Constants ────────────────────────────────────────────────────────────────
 private const val SESSION_DURATION_SEC = 300
+private const val FOCUS_RING_SIZE_DP = 156
+private const val FOCUS_RING_STROKE_DP = 10
+private const val FULL_SWEEP_DEGREES = 360f
+private const val START_ANGLE_TOP = -90f
 
 // ─── Root Screen ──────────────────────────────────────────────────────────────
 
@@ -107,13 +106,14 @@ fun MonitoringScreen(
     onStop: () -> Unit
 ) {
     val honestConnectionPhase = honestConnectionPhase(connectionStatus, connectionPhase)
+    var diagnosticsExpanded by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DeepSlate)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = AppSpacing.Screen, vertical = 12.dp)
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         MonitoringHeader(
             progress = progress,
@@ -128,46 +128,95 @@ fun MonitoringScreen(
             qualityTier = greenChart.qualityTier ?: irChart.qualityTier,
             observedSamples = maxOf(greenChart.acceptedSampleCount, irChart.acceptedSampleCount)
         )
-        TransportDiagnosticsCard(
-            state = TransportUiState(
-                connectionStatus = connectionStatus,
-                connectionMessage = phoneMessage,
-                nodeCount = if (connectionStatus == WatchConnectionStatus.DISCONNECTED) 0 else 1,
-                lastNodeIds = emptyList(),
-                isRecording = true,
-                isStreaming = honestConnectionPhase == "STREAMING",
-                appReachable = honestConnectionPhase == "APP_REACHABLE",
-                terminalReceiptReceived = terminalReceiptReceived,
-                transportComplete = transportComplete,
-                transportIncomplete = transportIncomplete,
-                transportFailureReason = transportFailureReason,
-                greenSamples = greenSamples,
-                irSamples = irSamples,
-                redDiagnosticSamples = redDiagnosticSamples,
-                observedDataElapsedMillis = observedDataElapsedMillis,
-                appliedBatchCount = appliedBatchCount,
-                duplicateBatchCount = duplicateBatchCount,
-                outOfOrderBatchCount = outOfOrderBatchCount,
-                missingSequenceCount = missingSequenceCount,
-                highestGreenSequence = highestGreenSequence,
-                highestIrSequence = highestIrSequence,
-                highestRedDiagnosticSequence = highestRedDiagnosticSequence,
-                modelStatus = modelStatus,
-                debugCaptureAvailable = debugLivePpgCaptureAvailable,
-                debugCaptureEnabled = debugLivePpgCaptureEnabled
-            ),
-            onDebugCaptureEnabledChange = onDebugLivePpgCaptureEnabledChange
+        MonitoringDiagnosticsDisclosure(
+            expanded = diagnosticsExpanded,
+            onToggle = { diagnosticsExpanded = !diagnosticsExpanded }
         )
+        if (diagnosticsExpanded) {
+            TransportDiagnosticsCard(
+                state = TransportUiState(
+                    connectionStatus = connectionStatus,
+                    connectionMessage = phoneMessage,
+                    nodeCount = if (connectionStatus == WatchConnectionStatus.DISCONNECTED) 0 else 1,
+                    lastNodeIds = emptyList(),
+                    isRecording = true,
+                    isStreaming = honestConnectionPhase == "STREAMING",
+                    appReachable = honestConnectionPhase == "APP_REACHABLE",
+                    terminalReceiptReceived = terminalReceiptReceived,
+                    transportComplete = transportComplete,
+                    transportIncomplete = transportIncomplete,
+                    transportFailureReason = transportFailureReason,
+                    greenSamples = greenSamples,
+                    irSamples = irSamples,
+                    redDiagnosticSamples = redDiagnosticSamples,
+                    observedDataElapsedMillis = observedDataElapsedMillis,
+                    appliedBatchCount = appliedBatchCount,
+                    duplicateBatchCount = duplicateBatchCount,
+                    outOfOrderBatchCount = outOfOrderBatchCount,
+                    missingSequenceCount = missingSequenceCount,
+                    highestGreenSequence = highestGreenSequence,
+                    highestIrSequence = highestIrSequence,
+                    highestRedDiagnosticSequence = highestRedDiagnosticSequence,
+                    modelStatus = modelStatus,
+                    debugCaptureAvailable = debugLivePpgCaptureAvailable,
+                    debugCaptureEnabled = debugLivePpgCaptureEnabled
+                ),
+                onDebugCaptureEnabledChange = onDebugLivePpgCaptureEnabledChange
+            )
+            LivePpgChartCard(
+                title = "PPG Red · diagnostik",
+                labelColor = MaterialTheme.clinicalColors.marker,
+                lineColor = MaterialTheme.clinicalColors.thermalChart,
+                data = redChart,
+                samples = redDiagnosticSamples,
+                modifier = Modifier.fillMaxWidth().height(if (redChart.isEmpty) 124.dp else 200.dp)
+            )
+        }
 
         DualPpgChartSection(
             green = greenChart,
             ir = irChart,
-            red = redChart,
             greenSamples = greenSamples,
             irSamples = irSamples,
-            redSamples = redDiagnosticSamples,
+            includeDiagnosticRed = false,
             twoColumnLayout = twoColumnLayout
         )
+    }
+}
+
+@Composable
+private fun MonitoringDiagnosticsDisclosure(expanded: Boolean, onToggle: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics {
+                stateDescription = if (expanded) "Diperluas" else "Diciutkan"
+            },
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = AppSpacing.Medium, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Detail pengukuran",
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -203,56 +252,69 @@ fun DualPpgChartSection(
     irSamples: Int,
     red: PpgChartData = PpgChartData.empty("Menunggu data diagnostik"),
     redSamples: Int = 0,
+    includeDiagnosticRed: Boolean = true,
     twoColumnLayout: Boolean = false,
     modifier: Modifier = Modifier
 ) {
+    val clinical = MaterialTheme.clinicalColors
+    val greenHeight = if (green.isEmpty) 124.dp else 204.dp
+    val irHeight = if (ir.isEmpty) 124.dp else 204.dp
+    val redHeight = if (red.isEmpty) 124.dp else 204.dp
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (twoColumnLayout) {
+            val pairedHeight = if (green.isEmpty && ir.isEmpty) 124.dp else 204.dp
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LivePpgChartCard(
-                    title = "PPG Green",
-                    color = NeonEmerald,
+                    title = "Sinyal nadi Green",
+                    labelColor = clinical.physiological,
+                    lineColor = clinical.physiologicalChart,
                     data = green,
                     samples = greenSamples,
-                    modifier = Modifier.weight(1f).height(210.dp)
+                    modifier = Modifier.weight(1f).height(pairedHeight)
                 )
                 LivePpgChartCard(
-                    title = "PPG IR",
-                    color = OceanBlue,
+                    title = "Sinyal nadi IR",
+                    labelColor = clinical.acoustic,
+                    lineColor = clinical.acousticChart,
                     data = ir,
                     samples = irSamples,
-                    modifier = Modifier.weight(1f).height(210.dp)
+                    modifier = Modifier.weight(1f).height(pairedHeight)
                 )
             }
         } else {
             LivePpgChartCard(
-                title = "PPG Green",
-                color = NeonEmerald,
+                title = "Sinyal nadi Green",
+                labelColor = clinical.physiological,
+                lineColor = clinical.physiologicalChart,
                 data = green,
                 samples = greenSamples,
-                modifier = Modifier.fillMaxWidth().height(210.dp)
+                modifier = Modifier.fillMaxWidth().height(greenHeight)
             )
             LivePpgChartCard(
-                title = "PPG IR",
-                color = OceanBlue,
+                title = "Sinyal nadi IR",
+                labelColor = clinical.acoustic,
+                lineColor = clinical.acousticChart,
                 data = ir,
                 samples = irSamples,
-                modifier = Modifier.fillMaxWidth().height(210.dp)
+                modifier = Modifier.fillMaxWidth().height(irHeight)
             )
         }
-        LivePpgChartCard(
-            title = "PPG Red · diagnostik",
-            color = DiagnosticRed,
-            data = red,
-            samples = redSamples,
-            modifier = Modifier.fillMaxWidth().height(210.dp)
-        )
+        if (includeDiagnosticRed) {
+            LivePpgChartCard(
+                title = "PPG Red · diagnostik",
+                labelColor = clinical.marker,
+                lineColor = clinical.thermalChart,
+                data = red,
+                samples = redSamples,
+                modifier = Modifier.fillMaxWidth().height(redHeight)
+            )
+        }
     }
 }
 
@@ -260,26 +322,32 @@ fun DualPpgChartSection(
 @Composable
 private fun SignalStatusCard(connectionPhase: String, modelStatus: String, qualityTier: String?, observedSamples: Int) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = CharcoalSlate),
-        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(recordingStatusLabel(connectionPhase), color = recordingStatusColor(connectionPhase))
+            Text(
+                text = recordingStatusLabel(connectionPhase),
+                style = MaterialTheme.typography.labelLarge,
+                color = recordingStatusColor(connectionPhase)
+            )
             Text(
                 modelStatus,
                 style = MaterialTheme.typography.bodySmall,
-                color = TextPrimary,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            val qualityText = qualityTier ?: if (observedSamples > 0) "mengumpulkan (pratinjau awal)" else "belum ada data"
             Text(
-                "Sensor quality: ${qualityTier ?: if (observedSamples > 0) "collecting (raw preview)" else "no data"}",
+                "Kualitas sinyal: $qualityText",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -289,50 +357,84 @@ private fun SignalStatusCard(connectionPhase: String, modelStatus: String, quali
 
 @Composable
 private fun MonitoringHeader(progress: Float, elapsedMillis: Long, connectionPhase: String) {
+    val accent = recordingStatusColor(connectionPhase)
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val activeStroke = MaterialTheme.clinicalColors.physiological
+    val clampedProgress = progress.coerceIn(0f, 1f)
     Card(
-        colors = CardDefaults.cardColors(containerColor = CharcoalSlate),
-        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.large,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(Modifier.size(10.dp).clip(CircleShape).background(NeonEmerald))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(accent))
+                    Text(
+                        text = recordingStatusLabel(connectionPhase),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent
+                    )
+                }
                 Text(
-                    text = recordingStatusLabel(connectionPhase),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = recordingStatusColor(connectionPhase)
-                )
-                Spacer(Modifier.weight(1f))
-                Text(
-                    formatElapsed(elapsedMillis),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                    color = TextPrimary
+                    text = "${(clampedProgress * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelLarge.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            @Suppress("DEPRECATION")
-            LinearProgressIndicator(
-                progress = progress,
-                modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)),
-                color = NeonEmerald,
-                trackColor = SlateCard,
-                strokeCap = StrokeCap.Round
-            )
-            val remaining = (SESSION_DURATION_SEC * (1f - progress)).toInt()
+            Box(
+                modifier = Modifier.size(FOCUS_RING_SIZE_DP.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(FOCUS_RING_SIZE_DP.dp)) {
+                    val strokePx = FOCUS_RING_STROKE_DP.dp.toPx()
+                    drawArc(
+                        color = trackColor,
+                        startAngle = 0f,
+                        sweepAngle = FULL_SWEEP_DEGREES,
+                        useCenter = false,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = activeStroke,
+                        startAngle = START_ANGLE_TOP,
+                        sweepAngle = FULL_SWEEP_DEGREES * clampedProgress,
+                        useCenter = false,
+                        style = Stroke(width = strokePx, cap = StrokeCap.Round)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val remaining = (SESSION_DURATION_SEC - (elapsedMillis / 1_000L).toInt()).coerceIn(0, SESSION_DURATION_SEC)
+                    Text(
+                        text = formatElapsed(elapsedMillis),
+                        style = MaterialTheme.typography.displayMedium.tabular(),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Sisa ${formatElapsed(remaining * 1_000L)}",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             Text(
-                "Sesi 300 detik · prediksi core 30–270 detik",
+                "Sesi 300 detik · inti analisis 30–270 detik",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary
-            )
-            Text(
-                "${(progress * 100).toInt()}% — ${remaining}s remaining",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -359,10 +461,20 @@ private fun formatElapsed(millis: Long): String {
  * @param samples Raw sample count shown in subtitle.
  */
 @Composable
-private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, samples: Int, modifier: Modifier = Modifier) {
+private fun LivePpgChartCard(
+    title: String,
+    labelColor: Color,
+    lineColor: Color,
+    data: PpgChartData,
+    samples: Int,
+    modifier: Modifier = Modifier
+) {
+    val gridColor = MaterialTheme.colorScheme.outlineVariant
+    val interpolatedColor = MaterialTheme.clinicalColors.thermalChart
     Card(
-        colors = CardDefaults.cardColors(containerColor = CharcoalSlate),
-        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = MaterialTheme.shapes.large,
         modifier = modifier
             .fillMaxWidth()
             .semantics {
@@ -372,31 +484,35 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 6.dp)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 8.dp)
         ) {
-            // ── Title row ──────────────────────────────────────────────────
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                Box(Modifier.size(8.dp).clip(CircleShape).background(labelColor))
                 Text(
                     title,
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                    color = color
+                    color = labelColor
                 )
                 Spacer(Modifier.weight(1f))
                 val accepted = data.acceptedSampleCount.takeIf { it > 0 } ?: samples
+                val sampleBadge = if (accepted <= 0 && data.renderedPointCount <= 0) {
+                    "Menunggu data"
+                } else {
+                    "$accepted sampel"
+                }
                 Text(
-                    "$accepted accepted · ${data.renderedPointCount} displayed",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary
+                    sampleBadge,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
             Text(
                 text = chartStatus(data),
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
+                style = MaterialTheme.typography.labelSmall,
                 color = chartStatusColor(data),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -404,8 +520,8 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
             if (!data.isEmpty) {
                 Text(
                     text = chartTelemetry(data),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = TextSecondary,
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -413,9 +529,7 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
 
             Spacer(Modifier.height(4.dp))
 
-            // ── Chart body: Y-axis labels + Canvas ─────────────────────────
             Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                // Y-axis uses clean range when cleaned data exists. Raw diagnostic is labeled.
                 Column(
                     modifier = Modifier.width(46.dp).fillMaxHeight(),
                     horizontalAlignment = Alignment.End,
@@ -423,14 +537,14 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
                 ) {
                     Text(
                         if (data.isEmpty) "—" else formatSignal(data.max),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                        color = color.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = labelColor,
                         maxLines = 1
                     )
                     Text(
                         if (data.isEmpty) "—" else formatSignal(data.min),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                        color = color.copy(alpha = 0.8f),
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = labelColor,
                         maxLines = 1
                     )
                 }
@@ -441,10 +555,10 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SlateCard)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    drawChartGrid()
+                    drawChartGrid(gridColor)
                     if (!data.isEmpty) {
                         val normalized = data.normalizedValues
                             .takeIf { it.size == data.values.size }
@@ -452,7 +566,7 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
                         drawSignalPath(
                             normalized,
                             data.timestampsMillis,
-                            color,
+                            lineColor,
                             data.axisStartMillis,
                             data.axisEndMillis,
                             data.gapThresholdMillis
@@ -462,15 +576,15 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
                             data.timestampsMillis,
                             data.interpolatedMask,
                             data.axisStartMillis,
-                            data.axisEndMillis
+                            data.axisEndMillis,
+                            interpolatedColor
                         )
                     }
                 }
             }
 
-            Spacer(Modifier.height(3.dp))
+            Spacer(Modifier.height(4.dp))
 
-            // ── X-axis time labels ─────────────────────────────────────────
             val windowSec = if (data.axisStartMillis != null && data.axisEndMillis != null) {
                 (data.axisEndMillis - data.axisStartMillis) / 1_000f
             } else if (data.isEmpty || data.timestampsMillis.size < 2) {
@@ -486,18 +600,18 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
             ) {
                 Text(
                     "0s",
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = TextSecondary
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     formatSec(windowSec / 2),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = TextSecondary
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     formatSec(windowSec),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 8.5.sp),
-                    color = TextSecondary
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }
@@ -506,14 +620,14 @@ private fun LivePpgChartCard(title: String, color: Color, data: PpgChartData, sa
 
 // ─── Canvas helpers ───────────────────────────────────────────────────────────
 
-private fun DrawScope.drawChartGrid() {
+private fun DrawScope.drawChartGrid(gridColor: Color) {
     // 3 horizontal guide lines
     listOf(0.25f, 0.5f, 0.75f).forEach { ratio ->
         val y = size.height * (1f - ratio)
-        drawLine(GridLine, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+        drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
     }
     // 1 vertical centre line
-    drawLine(GridLine, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), strokeWidth = 1f)
+    drawLine(gridColor, Offset(size.width / 2f, 0f), Offset(size.width / 2f, size.height), strokeWidth = 1f)
 }
 
 private fun DrawScope.drawSignalPath(
@@ -549,7 +663,8 @@ private fun DrawScope.drawInterpolatedPoints(
     timestampsMillis: LongArray,
     mask: BooleanArray,
     axisStartMillis: Long?,
-    axisEndMillis: Long?
+    axisEndMillis: Long?,
+    markerColor: Color
 ) {
     val pointCount = minOf(points.size, timestampsMillis.size, mask.size)
     if (pointCount == 0) return
@@ -559,7 +674,7 @@ private fun DrawScope.drawInterpolatedPoints(
     for (index in 0 until pointCount) {
         if (!mask[index]) continue
         drawCircle(
-            color = WarnAmber,
+            color = markerColor,
             radius = 2.5.dp.toPx(),
             center = Offset(
                 ((timestampsMillis[index] - firstTimestamp).toFloat() / span * size.width),
@@ -578,25 +693,26 @@ private fun formatSignal(v: Float): String = when {
 }
 
 private fun recordingStatusLabel(phase: String): String = when (phase.uppercase()) {
-    "OFFLINE" -> "Watch terputus"
-    "NODE_DISCOVERED" -> "Watch ditemukan; menunggu aplikasi"
-    "APP_REACHABLE" -> "Watch terhubung; menunggu PPG"
+    "OFFLINE" -> "Jam terputus"
+    "NODE_DISCOVERED" -> "Jam ditemukan · Buka aplikasi di Watch"
+    "APP_REACHABLE" -> "Jam terhubung · Menunggu sinyal"
     "DISCOVERING" -> "Mencari Galaxy Watch"
-    "PHONE_REACHABLE" -> "Phone tersambung"
+    "PHONE_REACHABLE" -> "Ponsel tersambung"
     "SENSOR_READY" -> "Sensor siap"
-    "STREAMING" -> "Streaming Green + IR"
+    "STREAMING" -> "Menerima sinyal Green + IR"
     "DRAINING" -> "Menyelesaikan data"
     "COMPLETE" -> "Sesi selesai"
     "FAILED" -> "Koneksi gagal"
     else -> phase.ifBlank { "Menunggu koneksi" }
 }
 
+@Composable
 private fun recordingStatusColor(phase: String): Color = when (phase.uppercase()) {
-    "FAILED", "PROTOCOL_ERROR", "OFFLINE" -> AlertRed
-    "DRAINING" -> WarnAmber
-    "COMPLETE", "STREAMING" -> NeonEmerald
-    "PHONE_REACHABLE", "APP_REACHABLE", "SENSOR_READY" -> OceanBlue
-    else -> TextSecondary
+    "FAILED", "PROTOCOL_ERROR", "OFFLINE" -> MaterialTheme.colorScheme.error
+    "DRAINING" -> MaterialTheme.clinicalColors.marker
+    "COMPLETE", "STREAMING" -> MaterialTheme.clinicalColors.physiological
+    "PHONE_REACHABLE", "APP_REACHABLE", "SENSOR_READY" -> MaterialTheme.clinicalColors.acoustic
+    else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 private fun chartAccessibilityStatus(data: PpgChartData): String = buildString {
@@ -612,16 +728,19 @@ private fun chartAccessibilityStatus(data: PpgChartData): String = buildString {
 }
 
 private fun chartStatus(data: PpgChartData): String {
+    val cleanMessage = data.statusMessage?.takeUnless {
+        it.startsWith("PREVIEW /") || it.startsWith("CLEANED_CORE /") || it.startsWith("RAW / DIAGNOSTIC")
+    }
     val base = when (data.mode) {
-        PpgChartMode.FULL_SESSION_PREVIEW -> data.statusMessage ?: "PREVIEW / bukan input model"
-        PpgChartMode.CLEANED_CORE -> data.statusMessage ?: "CLEANED_CORE / 30–270s"
-        PpgChartMode.CLEANED_PARTIAL -> data.statusMessage ?: "CLEANED / partial"
-        PpgChartMode.RAW_DIAGNOSTIC -> data.statusMessage ?: "RAW / BELUM DIPROSES"
-        PpgChartMode.EMPTY -> data.statusMessage ?: "Menunggu data sensor"
+        PpgChartMode.FULL_SESSION_PREVIEW -> cleanMessage ?: "Pratinjau sinyal langsung"
+        PpgChartMode.CLEANED_CORE -> cleanMessage ?: "Inti bersih · 30–270d"
+        PpgChartMode.CLEANED_PARTIAL -> cleanMessage ?: "Terfilter parsial"
+        PpgChartMode.RAW_DIAGNOSTIC -> cleanMessage ?: "Sinyal mentah diagnostik"
+        PpgChartMode.EMPTY -> cleanMessage ?: "Menunggu data sensor"
     }
     return data.qualityTier
         ?.takeIf(String::isNotBlank)
-        ?.let { "$base · quality=$it" }
+        ?.let { "$base · kualitas $it" }
         ?: base
 }
 
@@ -633,19 +752,20 @@ internal fun chartTelemetry(data: PpgChartData): String = buildString {
     }
     append(rangeLabel).append(" ").append(formatSignal(data.observedMin)).append("–")
         .append(formatSignal(data.observedMax))
-    data.actualCadenceHz?.let { append(" · cadence ").append("%.1f".format(it)).append(" Hz") }
-    append(" · gap ").append(data.significantGapCount).append(" (maks ").append(data.largestGapMillis).append(" ms)")
+    data.actualCadenceHz?.let { append(" · laju ").append("%.1f".format(it)).append(" Hz") }
+    append(" · jeda ").append(data.significantGapCount).append(" (maks ").append(data.largestGapMillis).append(" ms)")
 }
 
+@Composable
 private fun chartStatusColor(data: PpgChartData): Color = when (data.mode) {
-    PpgChartMode.FULL_SESSION_PREVIEW -> OceanBlue
-    PpgChartMode.CLEANED_CORE -> NeonEmerald
-    PpgChartMode.CLEANED_PARTIAL -> NeonEmerald
-    PpgChartMode.RAW_DIAGNOSTIC -> WarnAmber
-    PpgChartMode.EMPTY -> TextSecondary
+    PpgChartMode.FULL_SESSION_PREVIEW -> MaterialTheme.clinicalColors.acoustic
+    PpgChartMode.CLEANED_CORE -> MaterialTheme.clinicalColors.physiological
+    PpgChartMode.CLEANED_PARTIAL -> MaterialTheme.clinicalColors.physiological
+    PpgChartMode.RAW_DIAGNOSTIC -> MaterialTheme.clinicalColors.marker
+    PpgChartMode.EMPTY -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-private fun formatSec(sec: Float): String = if (sec == sec.toLong().toFloat()) "${sec.toInt()}s" else "%.1fs".format(sec)
+private fun formatSec(sec: Float): String = if (sec == sec.toLong().toFloat()) "${sec.toInt()}d" else "%.1fd".format(sec)
 
 // ─── Stop button ──────────────────────────────────────────────────────────────
 
@@ -657,11 +777,14 @@ private fun StopButton(onStop: () -> Unit) {
             .fillMaxWidth()
             .height(50.dp)
             .semantics { contentDescription = "Hentikan sesi stress detection" },
-        shape = RoundedCornerShape(13.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AlertRed, contentColor = Color.White)
+        shape = MaterialTheme.shapes.medium,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.error,
+            contentColor = MaterialTheme.colorScheme.onError
+        )
     ) {
         Icon(Icons.Default.Stop, contentDescription = null)
         Spacer(Modifier.width(8.dp))
-        Text("Hentikan sesi", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Hentikan pengukuran", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
     }
 }

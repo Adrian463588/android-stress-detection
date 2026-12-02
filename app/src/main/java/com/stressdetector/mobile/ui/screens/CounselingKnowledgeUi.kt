@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.stressdetector.mobile.domain.assessment.CounselingKnowledgeModule
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
 
 internal val counselingPillarFilters = listOf(
@@ -146,7 +145,7 @@ internal fun StructuredCounselingModuleReaderSheet(
                     Text(
                         text = "${module.pillar} · ${module.category}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = AppPalette.Primary
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Text(
                         text = module.title,
@@ -191,7 +190,7 @@ internal fun StructuredCounselingModuleReaderSheet(
                             text = section.heading,
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = AppPalette.Primary
+                            color = MaterialTheme.colorScheme.primary
                         )
                         Text(
                             text = section.body,
@@ -252,7 +251,7 @@ internal fun StructuredCounselingModuleReaderSheet(
                                     text = "Rekomendasi Klinis AI Lokal",
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = AppPalette.Primary
+                                    color = MaterialTheme.colorScheme.primary
                                 )
                                 Spacer(Modifier.height(AppSpacing.Micro))
                                 Text(explanation, style = MaterialTheme.typography.bodyMedium)

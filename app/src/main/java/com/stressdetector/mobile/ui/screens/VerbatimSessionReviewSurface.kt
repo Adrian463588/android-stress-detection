@@ -73,9 +73,16 @@ internal fun VerbatimReviewSummaryHeader(
 ) {
     val clinical = MaterialTheme.clinicalColors
     val summary = detail.summary
-    val medianBpm = remember(detail.divergenceEvents) {
+    val medianBpm = remember(detail.divergenceEvents, detail.prvAnalyses) {
         val bpms = detail.divergenceEvents.mapNotNull { it.bpm?.takeIf { b -> b.isFinite() && b > 0f } }.sorted()
-        if (bpms.isEmpty()) null else bpms[bpms.size / 2].roundToInt()
+        if (bpms.isNotEmpty()) {
+            bpms[bpms.size / 2].roundToInt()
+        } else {
+            detail.prvAnalyses
+                .firstOrNull { it.isQualityPassed && it.meanHrBpm?.isFinite() == true && it.meanHrBpm > 0f }
+                ?.meanHrBpm
+                ?.roundToInt()
+        }
     }
     val thermalStats = remember(temperatureSamples) { computeSkinTemperatureStatistics(temperatureSamples) }
     val totalMarkers = markerCounts.count(VerbatimMarkerFilter.ALL)
@@ -108,7 +115,7 @@ internal fun VerbatimReviewSummaryHeader(
                 modifier = Modifier.weight(1f)
             )
             ReviewKpiCard(
-                label = "Total marker & cue",
+                label = "Marker & catatan",
                 value = totalMarkers.toString(),
                 accent = clinical.marker,
                 modifier = Modifier.weight(1f)
@@ -166,7 +173,7 @@ internal fun VerbatimReviewSummaryHeader(
 
         VerbatimDisclosure(
             label = if (aiSummaryText.isNullOrBlank()) {
-                "Ringkasan AI lokal (${summary.summaryStatus})"
+                "Ringkasan AI lokal (${summaryStatusLabel(summary.summaryStatus)})"
             } else {
                 "Ringkasan AI lokal"
             },
@@ -457,13 +464,24 @@ private fun MultimodalComparisonCategory.uiTitle(): String = when (this) {
     MultimodalComparisonCategory.SINGLE_MODALITY_AVAILABLE -> "Bukti modalitas tunggal"
 }
 
+private fun summaryStatusLabel(status: String): String = when (status.uppercase(Locale.US)) {
+    "NOT_REQUESTED" -> "belum dibuat"
+    "PENDING", "RUNNING", "GENERATING" -> "sedang disusun"
+    "READY", "COMPLETED", "GENERATED" -> "siap"
+    "FAILED", "ERROR" -> "gagal dibuat"
+    "UNAVAILABLE" -> "tidak tersedia"
+    else -> "belum tersedia"
+}
+
 private fun shortMarkerTag(event: DivergenceEventEntity): String = when (event.markerType) {
     "BPM_RISE", "BPM_TRAJECTORY", "PHYSIOLOGICAL_BPM_TRAJECTORY" ->
         event.bpmDelta?.takeIf { it.isFinite() }?.let { "Nadi ${if (it >= 0) "+" else ""}${it.roundToInt()} BPM" } ?: "Nadi"
+    "CHANNEL_AGREEMENT" -> "Beda kanal PPG"
     "ACOUSTIC_DIVERGENCE", "PROSODY_DIVERGENCE" -> "Suara"
     "THERMAL_DIVERGENCE" -> event.deltaValue?.takeIf { it.isFinite() }?.let {
         "Suhu ${if (it >= 0f) "+" else ""}${String.format(Locale.US, "%.1f", it)} °C"
     } ?: "Suhu"
+    "AMBIENT_CONFOUND" -> "Suhu sekitar"
     "MULTIMODAL_CUE" -> "Multimodal"
     "MANUAL" -> "Catatan"
     else -> event.markerType.take(12)

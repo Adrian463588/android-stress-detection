@@ -17,21 +17,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** Semantic palette for the local-first companion. Feature screens use MaterialTheme roles first. */
 @Suppress("MagicNumber")
 object AppPalette {
-    val Primary = Color(0xFF10B981)
-    val Secondary = Color(0xFF60A5FA)
-    val Background = Color(0xFF0B1220)
-    val Surface = Color(0xFF172235)
-    val SurfaceElevated = Color(0xFF1E2B40)
-    val TextPrimary = Color(0xFFF1F5F9)
-    val TextSecondary = Color(0xFFB5C0D0)
+    val Primary = Color(0xFF52CFB7)
+    val Secondary = Color(0xFF64B5F6)
+    val Background = Color(0xFF0B121A)
+    val Surface = Color(0xFF151F29)
+    val SurfaceElevated = Color(0xFF1E2C3A)
+    val TextPrimary = Color(0xFFEDF2F5)
+    val TextSecondary = Color(0xFF9FB0BC)
     val Error = Color(0xFFF87171)
-    val Warning = Color(0xFFFBBF24)
+    val Warning = Color(0xFFE0A83E)
 }
 
 object AppSpacing {
@@ -60,7 +63,12 @@ data class AppClinicalColors(
     val thermal: Color,
     val recording: Color,
     val surfaceSubtle: Color,
-    val borderSubtle: Color
+    val borderSubtle: Color,
+    val prv: Color = physiological,
+    val prvChart: Color = physiological,
+    val physiologicalChart: Color = physiological,
+    val acousticChart: Color = acoustic,
+    val thermalChart: Color = thermal
 )
 
 @Suppress("MagicNumber")
@@ -68,21 +76,31 @@ internal val DarkClinicalColors = AppClinicalColors(
     physiological = AppPalette.Primary,
     acoustic = AppPalette.Secondary,
     marker = AppPalette.Warning,
-    thermal = Color(0xFFF59E0B),
+    thermal = AppPalette.Warning,
     recording = AppPalette.Error,
-    surfaceSubtle = Color(0xFF111B2B),
-    borderSubtle = Color(0xFF2B3B54)
+    surfaceSubtle = Color(0xFF101924),
+    borderSubtle = Color(0xFF2A3B4C),
+    prv = Color(0xFFA992E2),
+    prvChart = Color(0xFFA992E2),
+    physiologicalChart = AppPalette.Primary,
+    acousticChart = AppPalette.Secondary,
+    thermalChart = AppPalette.Warning
 )
 
 @Suppress("MagicNumber")
 internal val LightClinicalColors = AppClinicalColors(
-    physiological = Color(0xFF047857),
-    acoustic = Color(0xFF1D4ED8),
-    marker = Color(0xFFB45309),
-    thermal = Color(0xFFB45309),
-    recording = Color(0xFFB91C1C),
-    surfaceSubtle = Color(0xFFF1F5F9),
-    borderSubtle = Color(0xFFCBD5E1)
+    physiological = Color(0xFF087F70),
+    acoustic = Color(0xFF1D6FA8),
+    marker = Color(0xFF9A6700),
+    thermal = Color(0xFF9A6700),
+    recording = Color(0xFFC62828),
+    surfaceSubtle = Color(0xFFEAEFF3),
+    borderSubtle = Color(0xFFCBD6DD),
+    prv = Color(0xFF674EB0),
+    prvChart = Color(0xFF8B70CD),
+    physiologicalChart = Color(0xFF0D9488),
+    acousticChart = Color(0xFF2784C7),
+    thermalChart = Color(0xFFC18A27)
 )
 
 val LocalClinicalColors = staticCompositionLocalOf { DarkClinicalColors }
@@ -91,37 +109,106 @@ val MaterialTheme.clinicalColors: AppClinicalColors
     @Composable
     get() = LocalClinicalColors.current
 
+@Suppress("MagicNumber")
 private val AppColorScheme = darkColorScheme(
     primary = AppPalette.Primary,
+    onPrimary = Color(0xFF062620),
+    primaryContainer = Color(0xFF173F3A),
+    onPrimaryContainer = Color(0xFFA9EFE0),
     secondary = AppPalette.Secondary,
+    onSecondary = AppPalette.Background,
+    secondaryContainer = Color(0xFF173F3A),
+    onSecondaryContainer = Color(0xFFA9EFE0),
     background = AppPalette.Background,
     surface = AppPalette.Surface,
     surfaceVariant = AppPalette.SurfaceElevated,
-    onPrimary = AppPalette.Background,
-    onSecondary = AppPalette.Background,
     onBackground = AppPalette.TextPrimary,
     onSurface = AppPalette.TextPrimary,
     onSurfaceVariant = AppPalette.TextSecondary,
+    outline = Color(0xFF2A3B4C),
+    outlineVariant = Color(0xFF223140),
     error = AppPalette.Error,
     onError = AppPalette.Background
 )
 
 @Suppress("MagicNumber")
 private val AppLightColorScheme = lightColorScheme(
-    primary = AppPalette.Primary,
-    secondary = Color(0xFF2563EB),
-    background = Color(0xFFF8FAFC),
-    surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onPrimary = Color(0xFF062019),
+    primary = Color(0xFF087F70),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFCFECE7),
+    onPrimaryContainer = Color(0xFF064E45),
+    secondary = Color(0xFF1D6FA8),
     onSecondary = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF0F172A),
-    onSurface = Color(0xFF0F172A),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
-    error = Color(0xFFDC2626),
+    secondaryContainer = Color(0xFFCFECE7),
+    onSecondaryContainer = Color(0xFF064E45),
+    background = Color(0xFFF7F9FA),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEAEFF3),
+    onBackground = Color(0xFF14242D),
+    onSurface = Color(0xFF14242D),
+    onSurfaceVariant = Color(0xFF4B5D68),
+    outline = Color(0xFFCBD6DD),
+    outlineVariant = Color(0xFFE1E8ED),
+    error = Color(0xFFC62828),
     onError = Color(0xFFFFFFFF)
 )
+
+@Suppress("MagicNumber")
+private val AppTypography = Typography(
+    displayMedium = TextStyle(
+        fontSize = 40.sp,
+        lineHeight = 46.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontFeatureSettings = "tnum"
+    ),
+    headlineSmall = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        fontWeight = FontWeight.SemiBold
+    ),
+    titleLarge = TextStyle(
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    titleMedium = TextStyle(
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    bodyLarge = TextStyle(
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
+        fontWeight = FontWeight.Normal
+    ),
+    bodyMedium = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        fontWeight = FontWeight.Normal
+    ),
+    bodySmall = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        fontWeight = FontWeight.Normal
+    ),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelMedium = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium
+    ),
+    labelSmall = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Normal
+    )
+)
+
+fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
@@ -155,7 +242,7 @@ fun StressDetectorTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Co
     ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography(),
+            typography = AppTypography,
             shapes = AppShapes,
             content = content
         )

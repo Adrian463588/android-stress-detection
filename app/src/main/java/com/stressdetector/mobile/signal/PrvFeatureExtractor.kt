@@ -4,8 +4,6 @@ package com.stressdetector.mobile.signal
 
 import com.stressdetector.mobile.domain.engine.PrvMetrics
 import com.stressdetector.shared.PpgType
-import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * Extracts quality-gated Pulse Rate Variability (PRV) evidence from peak intervals.
@@ -30,14 +28,14 @@ class PrvFeatureExtractor(
         }
         val candidateCount = (peaks.size - 1).coerceAtLeast(0)
         val validIntervals = mutableListOf<Double>()
-        val successivePairs = mutableListOf<Double>()
+        val adjacentPairs = mutableListOf<Pair<Double, Double>>()
         var previousValidPeakIndex: Int? = null
 
         for (index in 0 until peaks.lastIndex) {
             val intervalMs = (peaks[index + 1] - peaks[index]) * 1_000.0 / samplingRateHz
             if (intervalMs in MIN_PLAUSIBLE_PPI_MS..MAX_PLAUSIBLE_PPI_MS) {
                 if (previousValidPeakIndex == index && validIntervals.isNotEmpty()) {
-                    successivePairs.add(abs(intervalMs - validIntervals.last()))
+                    adjacentPairs.add(validIntervals.last() to intervalMs)
                 }
                 validIntervals.add(intervalMs)
                 previousValidPeakIndex = index + 1
@@ -46,8 +44,12 @@ class PrvFeatureExtractor(
 
         val ratio = if (candidateCount > 0) validIntervals.size.toFloat() / candidateCount else 0f
         val requiredIntervals = if (windowSeconds >= CANONICAL_WINDOW_SECONDS) minIntervalsCanonicalWindow else minIntervalsShortWindow
-        val insufficient = validIntervals.size < requiredIntervals || ratio < minValidIbiRatio || successivePairs.isEmpty()
-        return if (insufficient) {
+        val stats = if (validIntervals.size >= requiredIntervals && ratio >= minValidIbiRatio && adjacentPairs.isNotEmpty()) {
+            ClinicalPrvAnalyzer.computeIntervalStats(validIntervals, adjacentPairs)
+        } else {
+            null
+        }
+        return if (stats == null) {
             PrvMetrics(
                 channel = channel,
                 validIbiCount = validIntervals.size,
@@ -58,32 +60,24 @@ class PrvFeatureExtractor(
                 insufficiencyReason = "insufficient_valid_ppi"
             )
         } else {
-            val sorted = validIntervals.sorted()
-            val meanPpi = validIntervals.average()
-            val medianPpi = if (sorted.size % 2 == 0) {
-                (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2.0
-            } else {
-                sorted[sorted.size / 2]
-            }
-            val variance = validIntervals.sumOf { (it - meanPpi) * (it - meanPpi) } / validIntervals.size
-            val sdnn = sqrt(variance)
-            val rmssd = sqrt(successivePairs.sumOf { it * it } / successivePairs.size)
-            val pnn50 = successivePairs.count { it > PNN50_THRESHOLD_MS }.toFloat() * 100f / successivePairs.size
             val ampMedian = computeTroughToPeakMedian(values, peaks, samplingRateHz)
 
             PrvMetrics(
                 channel = channel,
-                rmssdMs = rmssd.toFloat(),
-                sdnnMs = sdnn.toFloat(),
-                pnn50Pct = pnn50,
-                meanPpiMs = meanPpi.toFloat(),
-                medianPpiMs = medianPpi.toFloat(),
+                rmssdMs = stats.rmssdMs,
+                sdnnMs = stats.sdnnMs,
+                pnn50Pct = stats.pnn50Pct,
+                meanPpiMs = stats.meanPpiMs,
+                medianPpiMs = stats.medianPpiMs,
                 pulseAmplitudeMedian = ampMedian,
                 validIbiCount = validIntervals.size,
                 candidateIbiCount = candidateCount,
                 validIbiRatio = ratio,
                 windowSeconds = windowSeconds,
-                isQualityPassed = true
+                isQualityPassed = true,
+                sd1Ms = stats.sd1Ms,
+                sd2Ms = stats.sd2Ms,
+                sd2Sd1Ratio = stats.sd2Sd1Ratio
             )
         }
     }

@@ -204,6 +204,15 @@ fun UnifiedSessionScreen(
     val temperatureCsvLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("text/csv")
     ) { uri -> viewModel.exportSkinTemperatureCsv(uri) }
+    val ppiCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> viewModel.exportPpiCsv(uri) }
+    val prvWindowsCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri -> viewModel.exportPrvWindowsCsv(uri) }
+    val pdfReportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri -> viewModel.exportPdfReport(uri) }
     val importPackageLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -253,6 +262,7 @@ fun UnifiedSessionScreen(
     var showResearchConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showManualAnnotationDialog by rememberSaveable { mutableStateOf(false) }
     var manualAnnotationText by rememberSaveable { mutableStateOf("") }
+    var showLivePrvSheet by rememberSaveable { mutableStateOf(false) }
 
     fun syncMicrophonePermissionState(): MicrophonePermissionStatus {
         val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -611,8 +621,46 @@ fun UnifiedSessionScreen(
                 },
                 onExportTemperatureCsv = {
                     viewModel.prepareSkinTemperatureCsvExport()?.let(temperatureCsvLauncher::launch)
-                }
+                },
+                onExportPdf = {
+                    viewModel.preparePdfReportExport()?.let(pdfReportLauncher::launch)
+                },
+                onExportPpiCsv = {
+                    viewModel.preparePpiCsvExport()?.let(ppiCsvLauncher::launch)
+                },
+                onExportPrvWindowsCsv = {
+                    viewModel.preparePrvWindowsCsvExport()?.let(prvWindowsCsvLauncher::launch)
+                },
+                onSetSessionProtocol = viewModel::setSessionProtocol,
+                onOpenLivePrv = { showLivePrvSheet = true },
+                onReconnectWatch = viewModel::reconnectWatch
             )
+        }
+
+        if (showLivePrvSheet) {
+            val liveReports = remember(uiState.liveBiosignal.monitor.detailedPrvByChannel) {
+                uiState.liveBiosignal.monitor.detailedPrvByChannel.values.toList()
+            }
+            androidx.compose.material3.ModalBottomSheet(
+                onDismissRequest = { showLivePrvSheet = false },
+                sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = AppSpacing.Screen, vertical = AppSpacing.Medium)
+                ) {
+                    VerbatimPrvAnalysisSurface(
+                        reports = liveReports,
+                        isLiveSession = true,
+                        canReviewAudio = false,
+                        playbackPositionMs = 0L,
+                        onSeekToOffsetMs = {},
+                        onBack = { showLivePrvSheet = false }
+                    )
+                }
+            }
         }
 
         if (windowWidthSizeClass == WindowWidthSizeClass.Expanded) {
@@ -1077,7 +1125,13 @@ internal fun SessionContent(
     onToggleSpeakTts: (String, String) -> Unit = { _, _ -> },
     onStopTts: () -> Unit = {},
     onImportPackage: (() -> Unit)? = null,
-    onExportTemperatureCsv: (() -> Unit)? = null
+    onExportTemperatureCsv: (() -> Unit)? = null,
+    onExportPdf: (() -> Unit)? = null,
+    onExportPpiCsv: (() -> Unit)? = null,
+    onExportPrvWindowsCsv: (() -> Unit)? = null,
+    onSetSessionProtocol: (String) -> Unit = {},
+    onOpenLivePrv: () -> Unit = {},
+    onReconnectWatch: (() -> Unit)? = null
 ) {
     val workspace = remember(uiState) { VerbatimWorkspace(uiState) }
     val counts = remember(uiState) { VerbatimMarkerCounts(uiState) }
@@ -1182,7 +1236,12 @@ internal fun SessionContent(
                     VerbatimLiveAcousticSummaryCard(uiState)
                 }
                 item("live-bpm") {
-                    VerbatimLiveHeartRateCard(uiState.liveBiosignal)
+                    VerbatimLiveHeartRateCard(
+                        snapshot = uiState.liveBiosignal,
+                        isReconnectingWatch = uiState.isReconnectingWatch,
+                        onReconnectWatch = onReconnectWatch,
+                        onOpenPrvAnalysis = onOpenLivePrv
+                    )
                 }
                 if (uiState.divergenceEvents.isNotEmpty()) {
                     item("live-latest-marker") {
@@ -1246,7 +1305,10 @@ internal fun SessionContent(
                                     onExportZip = onExport,
                                     onDelete = onDelete,
                                     onExportResearch = onExportResearch,
-                                    onExportTemperatureCsv = onExportTemperatureCsv
+                                    onExportTemperatureCsv = onExportTemperatureCsv,
+                                    onExportPdf = onExportPdf,
+                                    onExportPpiCsv = onExportPpiCsv,
+                                    onExportPrvWindowsCsv = onExportPrvWindowsCsv
                                 )
                             }
                         }
@@ -1298,19 +1360,33 @@ internal fun SessionContent(
                 }
             } else if (workspace.capturing || uiState.selectedSessionId != null) {
                 item("tabs") {
-                    TabRow(selectedTabIndex = if (panel == "TRANSCRIPT") 0 else 1) {
+                    val showPrvTab = !workspace.capturing && uiState.selectedSession != null
+                    val selectedIdx = when {
+                        panel == "PRV" && showPrvTab -> 2
+                        panel == "MARKERS" -> 1
+                        else -> 0
+                    }
+                    TabRow(selectedTabIndex = selectedIdx) {
                         Tab(
-                            selected = panel == "TRANSCRIPT",
+                            selected = selectedIdx == 0,
                             onClick = { panel = "TRANSCRIPT" },
                             modifier = Modifier.heightIn(min = 48.dp),
                             text = { Text("Transkrip") }
                         )
                         Tab(
-                            selected = panel == "MARKERS",
+                            selected = selectedIdx == 1,
                             onClick = { panel = "MARKERS" },
                             modifier = Modifier.heightIn(min = 48.dp),
                             text = { Text("Marker · ${counts.count(VerbatimMarkerFilter.ALL)}") }
                         )
+                        if (showPrvTab) {
+                            Tab(
+                                selected = selectedIdx == 2,
+                                onClick = { panel = "PRV" },
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                text = { Text("Analisis PRV") }
+                            )
+                        }
                     }
                 }
                 item("technical") {
@@ -1351,7 +1427,22 @@ internal fun SessionContent(
                         }
                     }
                 }
-                if (panel == "TRANSCRIPT") {
+                val reviewDetail = uiState.selectedSession
+                if (panel == "PRV" && !workspace.capturing && reviewDetail != null) {
+                    item("prv-analysis-tab") {
+                        VerbatimPrvAnalysisSurface(
+                            reports = reviewDetail.prvAnalyses,
+                            isLiveSession = false,
+                            canReviewAudio = workspace.canReviewAudio,
+                            playbackPositionMs = uiState.playbackPositionMillis,
+                            onSeekToOffsetMs = onPlayFromMarker,
+                            onExportPdf = onExportPdf,
+                            onExportPpiCsv = onExportPpiCsv,
+                            onExportPrvWindowsCsv = onExportPrvWindowsCsv,
+                            onExportZip = onExport
+                        )
+                    }
+                } else if (panel == "TRANSCRIPT") {
                     val ttsActive = uiState.ttsPlayback.state is VoiceOutputState.Preparing ||
                         uiState.ttsPlayback.state is VoiceOutputState.Speaking
                     val ttsError = (uiState.ttsPlayback.state as? VoiceOutputState.Error)?.message ?: uiState.ttsPlayback.error
@@ -1513,7 +1604,9 @@ internal fun SessionContent(
                         onRefreshReadiness = onRefreshReadiness,
                         onOpenProfile = onOpenProfile,
                         onRequestMicrophonePermission = onRequestMicrophonePermission,
-                        onImportPackage = onImportPackage
+                        onImportPackage = onImportPackage,
+                        sessionProtocol = uiState.selectedProtocol,
+                        onSetSessionProtocol = onSetSessionProtocol
                     )
                 }
             }
@@ -1555,7 +1648,7 @@ private fun LiveBiosignalCard(snapshot: LiveBiosignalSnapshot) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("LIVE PPG / AROUSAL", fontWeight = FontWeight.SemiBold)
+                Text("Pemantauan denyut nadi", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (monitor.isMonitoring) "Aktif" else "Tidak aktif",
@@ -1692,7 +1785,7 @@ private fun LiveAudioCard(snapshot: AcousticAnalysisSnapshot?) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("LIVE AUDIO / QUALITY", fontWeight = FontWeight.SemiBold)
+                Text("Audio langsung", fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
                 Text(
                     if (snapshot == null) "Menunggu" else "${snapshot.startOffsetMs / 1_000L}s",
@@ -1759,7 +1852,7 @@ private fun LiveAudioCard(snapshot: AcousticAnalysisSnapshot?) {
 
 private fun liveAvailabilityLabel(availability: PredictionAvailability): String = when (availability) {
     is PredictionAvailability.WarmingUp ->
-        "Mengumpulkan baseline: ${availability.currentSamples}/${availability.requiredSamples} sample"
+        "Menyiapkan sinyal: ${availability.currentSamples}/${availability.requiredSamples} sampel"
     is PredictionAvailability.Ready -> "Inference PPG lokal tersedia"
     is PredictionAvailability.Rejected -> "Window ditolak: ${availability.reason}"
     is PredictionAvailability.Unavailable -> "Monitor tidak tersedia: ${availability.reason}"

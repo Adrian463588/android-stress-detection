@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     permissionRequestAttempted = permissionRequestAttempted,
                     actions = WearScreenActions(
                         onGrantPermissions = {
-                            val missing = missingWearPermissions(this@MainActivity)
+                            val missing = missingRequestableWearPermissions(this@MainActivity)
                             if (missing.isNotEmpty()) {
                                 permissionRequestAttempted = true
                                 permissionLauncher.launch(missing.toTypedArray())

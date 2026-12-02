@@ -24,7 +24,8 @@ data class VerbatimSessionEntity(
     @ColumnInfo(defaultValue = "'[]'") val audioGapsJson: String = "[]",
     @ColumnInfo(defaultValue = "'CLIENT'") val watchWearerRole: String = "CLIENT",
     @ColumnInfo(defaultValue = "0") val audioDurationMs: Long = 0L,
-    @ColumnInfo(defaultValue = "'id'") val languageCode: String = "id"
+    @ColumnInfo(defaultValue = "'id'") val languageCode: String = "id",
+    @ColumnInfo(defaultValue = "'COUNSELING'") val sessionProtocol: String = "COUNSELING"
 )
 
 @Entity(tableName = "transcript_segments")
@@ -238,6 +239,53 @@ data class AiReminderEntity(
     val policyVersion: String,
     val payloadKey: String? = null,
     val lastErrorCode: String? = null
+)
+
+@Entity(
+    tableName = "prv_analyses",
+    indices = [
+        Index(value = ["sessionId"]),
+        Index(value = ["channel", "windowKind"])
+    ]
+)
+data class PrvAnalysisEntity(
+    @PrimaryKey val analysisId: String,
+    val sessionId: String,
+    val channel: String,
+    val windowKind: String,
+    val windowLabel: String,
+    val rangeStartElapsedMs: Long,
+    val rangeEndElapsedMs: Long,
+    val windowSeconds: Int,
+    val isPreview: Boolean,
+    val algorithmVersion: String = "prv-kubios-v1",
+    val meanHrBpm: Float? = null,
+    val medianHrBpm: Float? = null,
+    val meanPpiMs: Float? = null,
+    val medianPpiMs: Float? = null,
+    val rmssdMs: Float? = null,
+    val sdnnMs: Float? = null,
+    val pnn50Pct: Float? = null,
+    val sd1Ms: Float? = null,
+    val sd2Ms: Float? = null,
+    val sd2Sd1Ratio: Float? = null,
+    val spectralStatus: String,
+    val spectralReason: String? = null,
+    val lfPowerMs2: Float? = null,
+    val hfPowerMs2: Float? = null,
+    val lfHfRatio: Float? = null,
+    val lfNormalizedNu: Float? = null,
+    val hfNormalizedNu: Float? = null,
+    val psdBinsJson: String = "[]",
+    val poincarePointsJson: String = "[]",
+    val ppiSeriesJson: String = "[]",
+    val validIntervalCount: Int,
+    val rejectedIntervalCount: Int,
+    val totalCandidateCount: Int,
+    val validCoveragePct: Float,
+    val isQualityPassed: Boolean,
+    val insufficiencyReason: String? = null,
+    val createdAtMillis: Long = 0L
 )
 
 // ─── Document Library Domain Entities ───────────────────────────────────────

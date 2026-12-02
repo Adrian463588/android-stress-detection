@@ -3,6 +3,7 @@ package com.stressdetector.mobile.signal
 import android.os.SystemClock
 import com.stressdetector.mobile.data.IPpgRepository
 import com.stressdetector.mobile.data.PpgStreamState
+import com.stressdetector.mobile.data.WindowSnapshot
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
 import com.stressdetector.mobile.data.db.RealtimeInferenceRecordEntity
 import com.stressdetector.mobile.data.repository.LiveMonitorRecordStore
@@ -18,6 +19,7 @@ import com.stressdetector.mobile.domain.engine.PhysiologicalMarkerType
 import com.stressdetector.mobile.domain.engine.RealtimeInferenceEngine
 import com.stressdetector.mobile.domain.engine.SessionMarkerType
 import com.stressdetector.mobile.domain.engine.SessionTimeline
+import com.stressdetector.mobile.domain.engine.VerbatimPpgReader
 import com.stressdetector.shared.PpgType
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -57,6 +59,12 @@ class RealLiveBiosignalEngine(
 
     @Volatile
     private var latestPreviewBySource: Map<BpmSource, LiveBpmChannelSnapshot> = emptyMap()
+
+    @Volatile
+    private var latestDetailedPrvByChannel: Map<PpgType, DetailedPrvReport> = emptyMap()
+
+    @Volatile
+    private var lastDetailedPrvRefreshMonotonicMs: Long = 0L
 
     @Volatile
     private var clockBindingSource: String = "UNBOUND"
@@ -119,6 +127,8 @@ class RealLiveBiosignalEngine(
         clockBindingSource = "UNBOUND"
         clockUncertaintyMillis = null
         latestPreviewBySource = emptyMap()
+        latestDetailedPrvByChannel = emptyMap()
+        lastDetailedPrvRefreshMonotonicMs = 0L
         previewTracker.reset()
         ensureWatchClockBound(timeline, initialStream)
 
@@ -302,9 +312,10 @@ class RealLiveBiosignalEngine(
     private fun refreshLivePreview(sessionId: String) {
         val stream = ppgRepository.state.value
         if (activeSessionId != sessionId || stream.sessionId != sessionId || stream.protocolRejected) return
-        synchronized(lifecycleLock) { activeTimeline }
+        val timeline = synchronized(lifecycleLock) { activeTimeline }
             ?.takeIf { it.sessionId == sessionId }
-            ?.let { ensureWatchClockBound(it, stream) }
+        timeline?.let { ensureWatchClockBound(it, stream) }
+        val nowMs = monotonicNowMillis()
         val available = mapOf(
             PpgType.GREEN to ppgRepository.greenWindow(),
             PpgType.IR to ppgRepository.irWindow()
@@ -312,10 +323,32 @@ class RealLiveBiosignalEngine(
         latestPreviewBySource = previewTracker.evaluate(
             windows = available,
             stream = stream,
-            monotonicNowMillis = monotonicNowMillis(),
+            monotonicNowMillis = nowMs,
             watchHeartRate = ppgRepository.currentWatchHeartRate(),
             watchHeartRateReceiptMonotonicMillis = ppgRepository.currentWatchHeartRateReceivedAtMonotonicMillis()
         )
+        if (lastDetailedPrvRefreshMonotonicMs == 0L ||
+            nowMs - lastDetailedPrvRefreshMonotonicMs >= DETAILED_PRV_CADENCE_MILLIS
+        ) {
+            lastDetailedPrvRefreshMonotonicMs = nowMs
+            val mapper: (Long) -> Long = { ppgMs -> timeline?.ppgElapsedToSessionElapsed(ppgMs) ?: ppgMs }
+            val greenFullRaw: WindowSnapshot? = ppgRepository.fullGreenWindow() as WindowSnapshot?
+            val irFullRaw: WindowSnapshot? = ppgRepository.fullIrWindow() as WindowSnapshot?
+            val greenFull = greenFullRaw?.takeIf { it.size > 0 } ?: available[PpgType.GREEN]
+            val irFull = irFullRaw?.takeIf { it.size > 0 } ?: available[PpgType.IR]
+            val updatedDetailed = linkedMapOf<PpgType, DetailedPrvReport>()
+            greenFull?.let { snap ->
+                VerbatimPpgReader.analyzeLiveSnapshot(PpgType.GREEN, snap, mapper)?.let {
+                    updatedDetailed[PpgType.GREEN] = it
+                }
+            }
+            irFull?.let { snap ->
+                VerbatimPpgReader.analyzeLiveSnapshot(PpgType.IR, snap, mapper)?.let {
+                    updatedDetailed[PpgType.IR] = it
+                }
+            }
+            latestDetailedPrvByChannel = updatedDetailed
+        }
         publishLiveSnapshot(sessionId, stream = stream)
     }
 
@@ -361,7 +394,11 @@ class RealLiveBiosignalEngine(
             .toList()
         val previewMap = latestPreviewBySource
         val activePreview = previewTracker.selectActivePreview(previewMap)
+        val detailedPrv = latestDetailedPrvByChannel
         val mergedPrv = monitor.latestPrvByChannel.toMutableMap().apply {
+            detailedPrv.forEach { (channel, report) ->
+                if (report.isQualityPassed) put(channel, ClinicalPrvAnalyzer.toPrvMetrics(report))
+            }
             previewMap[BpmSource.PPG_GREEN]?.prvMetrics?.let { putIfAbsent(PpgType.GREEN, it) }
             previewMap[BpmSource.PPG_IR]?.prvMetrics?.let { putIfAbsent(PpgType.IR, it) }
         }
@@ -369,6 +406,7 @@ class RealLiveBiosignalEngine(
             liveBpmBySource = previewMap,
             activeBpmPreview = activePreview,
             latestPrvByChannel = mergedPrv,
+            detailedPrvByChannel = detailedPrv,
             clockBindingSource = clockBindingSource,
             clockUncertaintyMillis = clockUncertaintyMillis
         )
@@ -433,6 +471,7 @@ class RealLiveBiosignalEngine(
     private companion object {
         const val LIVE_STATE_SAMPLE_MILLIS = 200L
         const val LIVE_PREVIEW_CADENCE_MILLIS = 1_000L
+        const val DETAILED_PRV_CADENCE_MILLIS = 3_000L
         const val READY_CLOCK_UNCERTAINTY_MS = 250L
         const val FIRST_BATCH_CLOCK_UNCERTAINTY_MS = 1_000L
     }

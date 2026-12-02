@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -30,7 +32,7 @@ internal fun AppBottomNavigation(selectedDestination: Screen?, onSelect: (Screen
     val labelStyle = MaterialTheme.typography.labelSmall
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val labelWidth = with(density) {
-            (maxWidth / APP_DESTINATIONS.size - AppSpacing.Small * 2).coerceAtLeast(0.dp).toPx()
+            (maxWidth / APP_DESTINATIONS.size - AppSpacing.Micro * 2).coerceAtLeast(0.dp).toPx()
         }
         val labelsFit = APP_DESTINATIONS.all { destination ->
             measurer.measure(AnnotatedString(destination.label), labelStyle, softWrap = false).size.width <= labelWidth
@@ -39,7 +41,18 @@ internal fun AppBottomNavigation(selectedDestination: Screen?, onSelect: (Screen
             if (!labelsFit && selectedDestination != null) {
                 TextNavigationDestination(selectedDestination)
             }
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+            Divider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            val navColors = NavigationBarItemDefaults.colors(
+                selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                selectedTextColor = MaterialTheme.colorScheme.primary,
+                indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            NavigationBar(
+                containerColor = MaterialTheme.colorScheme.surface,
+                tonalElevation = 0.dp
+            ) {
                 APP_DESTINATIONS.forEach { destination ->
                     val active = selectedDestination == destination
                     NavigationBarItem(
@@ -49,6 +62,7 @@ internal fun AppBottomNavigation(selectedDestination: Screen?, onSelect: (Screen
                         },
                         selected = active,
                         onClick = { onSelect(destination) },
+                        colors = navColors,
                         icon = { Icon(destination.icon, contentDescription = null) },
                         label = if (labelsFit) {
                             { androidx.compose.material3.Text(destination.label, style = labelStyle, maxLines = 1) }

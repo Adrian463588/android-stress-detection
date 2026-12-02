@@ -55,6 +55,7 @@ class StressDetectorApplication : Application() {
             setShowBadge(true)
         }
         manager.createNotificationChannel(aiReminderChannel)
+        manager.cancel(com.stressdetector.mobile.service.UnifiedSessionService.NOTIFICATION_ID)
         AppLocator.userBackupService(this).startAutoBackup()
     }
 }

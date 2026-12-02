@@ -23,20 +23,20 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PremiumCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = Color.Transparent,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     backgroundColor: Color = MaterialTheme.colorScheme.surface,
     content: @Composable () -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = backgroundColor,
         border = BorderStroke(width = 1.dp, color = borderColor)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(AppSpacing.Medium)
         ) {
             content()
         }
@@ -48,14 +48,14 @@ fun MetricRow(label: String, value: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         Text(
             text = label,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.weight(1f)
         )
         Text(
             text = value,
-            color = MaterialTheme.colorScheme.onBackground,
-            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyMedium.tabular(),
             fontWeight = FontWeight.Medium
         )
     }

@@ -20,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.TextUnit
 import com.stressdetector.mobile.domain.engine.AudioTimelineReviewMarker
 import com.stressdetector.mobile.domain.engine.LivePitchObservation
 import com.stressdetector.mobile.domain.engine.LivePitchStatus
@@ -66,17 +68,18 @@ internal fun VerbatimPitchPanel(
         isArchive && latest == null -> "Pitch tidak tersedia"
         else -> pitchStatusLabel(latest)
     }
+    val isLargeFont = LocalDensity.current.fontScale >= 1.5f
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface
     ) {
         Column(
-            Modifier.padding(AppSpacing.Medium),
+            Modifier.padding(if (isLargeFont) AppSpacing.Compact else AppSpacing.Medium),
             verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)
         ) {
-            VerbatimAmplitudeSection(viewport, isPaused, chartMarkers)
-            VerbatimPitchSection(viewport, status, isPaused, chartMarkers)
+            VerbatimAmplitudeSection(viewport, isPaused, chartMarkers, isLargeFont)
+            VerbatimPitchSection(viewport, status, isPaused, chartMarkers, isLargeFont)
             VerbatimTimelineCaption(viewport, isArchive, playbackOffsetMs)
             VerbatimMarkerReview(visibleMarkers, selectedMarkerId, isArchive, { selectedMarkerId = it }, onSelectMarker)
         }
@@ -84,13 +87,29 @@ internal fun VerbatimPitchPanel(
 }
 
 @Composable
-private fun VerbatimAmplitudeSection(viewport: VerbatimSignalViewport?, isPaused: Boolean, markers: VerbatimChartMarkers) {
+private fun VerbatimAmplitudeSection(
+    viewport: VerbatimSignalViewport?,
+    isPaused: Boolean,
+    markers: VerbatimChartMarkers,
+    isLargeFont: Boolean
+) {
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
-    Text("Amplitudo suara", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+    val headingStyle = MaterialTheme.typography.titleSmall.let {
+        if (isLargeFont) it.copy(lineHeight = TextUnit.Unspecified) else it
+    }
+    val captionStyle = MaterialTheme.typography.labelMedium.let {
+        if (isLargeFont) it.copy(lineHeight = TextUnit.Unspecified) else it
+    }
+    Text(
+        "Amplitudo suara",
+        style = headingStyle,
+        modifier = Modifier.fillMaxWidth().semantics { heading() }
+    )
     Text(
         "Envelope peak PCM terukur · skala 0–1 dicerminkan ± · bukan F0",
-        style = MaterialTheme.typography.labelMedium,
-        color = mutedColor
+        style = captionStyle,
+        color = mutedColor,
+        modifier = Modifier.fillMaxWidth()
     )
     if (viewport == null) {
         Text("Envelope amplitudo belum tersedia.", style = MaterialTheme.typography.bodySmall, color = mutedColor)
@@ -101,23 +120,54 @@ private fun VerbatimAmplitudeSection(viewport: VerbatimSignalViewport?, isPaused
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun VerbatimPitchSection(viewport: VerbatimSignalViewport?, status: String, isPaused: Boolean, markers: VerbatimChartMarkers) {
+private fun VerbatimPitchSection(
+    viewport: VerbatimSignalViewport?,
+    status: String,
+    isPaused: Boolean,
+    markers: VerbatimChartMarkers,
+    isLargeFont: Boolean
+) {
     val mutedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val latest = viewport?.observations?.lastOrNull()
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
-    ) {
-        Text("Pitch suara", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-        Text(status, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { stateDescription = status })
+    val headingStyle = MaterialTheme.typography.titleSmall.let {
+        if (isLargeFont) it.copy(lineHeight = TextUnit.Unspecified) else it
     }
-    Text("Rerata geometrik 1 detik · openSMILE F0", style = MaterialTheme.typography.labelMedium, color = mutedColor)
+    val statusStyle = (if (isLargeFont) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium).let {
+        if (isLargeFont) it.copy(lineHeight = TextUnit.Unspecified) else it
+    }
+    val captionStyle = MaterialTheme.typography.labelMedium.let {
+        if (isLargeFont) it.copy(lineHeight = TextUnit.Unspecified) else it
+    }
+    if (isLargeFont) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+        ) {
+            Text("Pitch suara", style = headingStyle, modifier = Modifier.fillMaxWidth().semantics { heading() })
+            Text(status, style = statusStyle, modifier = Modifier.fillMaxWidth().semantics { stateDescription = status })
+        }
+    } else {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+        ) {
+            Text("Pitch suara", style = headingStyle, modifier = Modifier.semantics { heading() })
+            Text(status, style = statusStyle, modifier = Modifier.semantics { stateDescription = status })
+        }
+    }
+    Text(
+        "Rerata geometrik 1 detik · openSMILE F0",
+        style = captionStyle,
+        color = mutedColor,
+        modifier = Modifier.fillMaxWidth()
+    )
     if (latest != null) {
         Text(
             "Observasi terakhir ${verbatimAudioTime(latest.startOffsetMs)}–${verbatimAudioTime(latest.endOffsetMs)}",
-            style = MaterialTheme.typography.labelMedium,
-            color = mutedColor
+            style = captionStyle,
+            color = mutedColor,
+            modifier = Modifier.fillMaxWidth()
         )
     }
     if (viewport == null) {

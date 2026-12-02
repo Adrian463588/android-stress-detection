@@ -74,7 +74,6 @@ import com.google.gson.reflect.TypeToken
 import com.stressdetector.mobile.domain.assessment.AssessmentForm
 import com.stressdetector.mobile.domain.assessment.WarteggBoxDraft
 import com.stressdetector.mobile.domain.assessment.WarteggNormalizedPoint
-import com.stressdetector.mobile.ui.AppPalette
 import com.stressdetector.mobile.ui.AppSpacing
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -188,7 +187,7 @@ internal fun WarteggAssessmentScreen(
                     text = "$completedCount / 8",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = AppPalette.Primary
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
 
@@ -217,13 +216,17 @@ internal fun WarteggAssessmentScreen(
                                 onClick = { selectedBox = idx },
                                 shape = RoundedCornerShape(12.dp),
                                 color = when {
-                                    isSelected -> AppPalette.Primary.copy(alpha = 0.22f)
+                                    isSelected -> MaterialTheme.colorScheme.primaryContainer
                                     hasContent -> MaterialTheme.colorScheme.surfaceVariant
                                     else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                                 },
                                 border = BorderStroke(
                                     width = if (isSelected) 2.dp else 1.dp,
-                                    color = if (isSelected) AppPalette.Primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
+                                    }
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
@@ -248,7 +251,11 @@ internal fun WarteggAssessmentScreen(
                                     Text(
                                         text = sub,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (hasContent) AppPalette.Primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (hasContent) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        }
                                     )
                                 }
                             }
@@ -554,8 +561,8 @@ private fun WarteggEvalChip(
             )
         },
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = AppPalette.Primary.copy(alpha = 0.22f),
-            selectedLabelColor = AppPalette.Primary
+            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
         ),
         modifier = modifier.heightIn(min = 48.dp)
     )
