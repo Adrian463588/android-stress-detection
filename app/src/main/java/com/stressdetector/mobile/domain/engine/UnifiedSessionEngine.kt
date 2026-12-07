@@ -72,7 +72,8 @@ class UnifiedSessionEngine(
     private val annotationRepository: AnnotationRepository,
     private val timelineFactory: (String) -> SessionTimeline = { sessionId -> SessionTimeline.start(sessionId) },
     private val ppgRepository: IPpgRepository? = null,
-    private val verbatimPpgArchive: VerbatimPpgArchive? = null
+    private val verbatimPpgArchive: VerbatimPpgArchive? = null,
+    val visualObservation: com.stressdetector.mobile.visual.processing.VisualObservationEngine? = null
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -557,7 +558,7 @@ class UnifiedSessionEngine(
         _finalizationStage.value = SessionFinalizationStage.STOP_REQUESTED
         val timeline = currentTimeline
         val stopCutoffUtcMillis = System.currentTimeMillis()
-        val stopCutoffElapsedMillis = timeline?.currentElapsedMillis() ?: 0L
+        val stopCutoffElapsedMillis = timeline?.let { visualObservation?.stopAt(it) ?: it.currentElapsedMillis() } ?: 0L
         thermalEngine.applyStopCutoff(stopCutoffElapsedMillis)
         sessionStopCutoff = timeline?.let {
             SessionStopCutoff(
@@ -861,6 +862,7 @@ class UnifiedSessionEngine(
         val finalRecordingEndedAtMillis = timeline?.startedAtUtcMillis?.let { startedAt ->
             startedAt + stopCutoffElapsedMillis.coerceAtLeast(finalAudioDurationMs)
         } ?: recordingEndedAtMillis
+        visualObservation?.awaitWrites(sessionId)
         val sessionEnd = runCatching {
             repository.endSession(
                 sessionId,
@@ -913,6 +915,7 @@ class UnifiedSessionEngine(
             is AudioOperationResult.Success -> {
                 currentTimeline?.recordPauseStart()
                 isSessionPaused = true
+                visualObservation?.pause(true)
                 thermalEngine.setPaused(true)
                 publishLiveSessionState(currentSessionId)
             }
@@ -931,6 +934,7 @@ class UnifiedSessionEngine(
             is AudioOperationResult.Success -> {
                 currentTimeline?.recordPauseEnd()
                 isSessionPaused = false
+                visualObservation?.pause(false)
                 thermalEngine.setPaused(false)
                 publishLiveSessionState(currentSessionId)
             }
@@ -999,6 +1003,48 @@ class UnifiedSessionEngine(
             }
         }
         publishLiveSessionState(sessionId)
+    }
+
+    suspend fun configureVisual(sessionId: String, config: com.stressdetector.mobile.visual.domain.VisualConfig) =
+        sessionLifecycleMutex.withLock {
+            if (!_isSessionActive.value || sessionStopping || sessionId != currentSessionId) return@withLock
+            currentTimeline?.let { visualObservation?.configure(it, config) }
+        }
+
+    suspend fun pauseVisual(sessionId: String, paused: Boolean) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.pause(paused, wholeSession = false)
+    }
+
+    suspend fun switchVisualLens(sessionId: String, lens: com.stressdetector.mobile.visual.domain.VisualLens) =
+        sessionLifecycleMutex.withLock {
+            if (sessionId == currentSessionId) visualObservation?.switchLens(sessionId, lens)
+        }
+
+    suspend fun stopVisual(sessionId: String) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.stop(currentElapsedMillis())
+    }
+
+    fun setVisualRoiLock(sessionId: String, lock: com.stressdetector.mobile.visual.domain.VisualRoiLock?) {
+        if (sessionId == currentSessionId) visualObservation?.setRoiLock(sessionId, lock)
+    }
+
+    suspend fun recalibrateVisualBaseline(sessionId: String) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.recalibrateBaseline(sessionId)
+    }
+
+    suspend fun updateVisualThermalStatus(sessionId: String, statusCode: Int) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.updateThermalStatus(sessionId, statusCode)
+    }
+
+    suspend fun resumeVisualFromThermalPause(sessionId: String) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.resumeFromThermalPause(sessionId)
+    }
+
+    suspend fun setVisualEngineProfile(
+        sessionId: String,
+        profile: com.stressdetector.mobile.visual.domain.VisualEngineProfile
+    ) = sessionLifecycleMutex.withLock {
+        if (sessionId == currentSessionId) visualObservation?.setEngineProfile(sessionId, profile)
     }
 
     fun currentElapsedMillis(): Long = currentTimeline?.currentElapsedMillis() ?: 0L
@@ -1162,6 +1208,7 @@ class UnifiedSessionEngine(
     }
 
     private fun clearSessionOwnership() {
+        visualObservation?.stop(currentElapsedMillis())
         currentSessionId = null
         currentUserId = null
         currentTimeline = null

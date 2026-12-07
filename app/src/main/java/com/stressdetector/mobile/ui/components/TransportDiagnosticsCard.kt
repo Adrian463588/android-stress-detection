@@ -30,6 +30,7 @@ import com.stressdetector.mobile.data.WatchConnectionStatus
 import com.stressdetector.mobile.data.WearReachabilityPhase
 import com.stressdetector.mobile.ui.MetricRow
 import com.stressdetector.mobile.ui.StatusDot
+import com.stressdetector.mobile.ui.clinicalSwitchColors
 
 /** Presentation-only transport projection. Keeps connection truth out of composables. */
 data class TransportUiState(
@@ -186,7 +187,8 @@ private fun transportCardDetails(state: TransportUiState, onDebugCaptureEnabledC
             }
             Switch(
                 checked = state.debugCaptureEnabled,
-                onCheckedChange = onDebugCaptureEnabledChange
+                onCheckedChange = onDebugCaptureEnabledChange,
+                colors = clinicalSwitchColors()
             )
         }
     }

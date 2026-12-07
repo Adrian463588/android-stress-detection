@@ -1,175 +1,159 @@
 <div align="center">
 
-# Stress Detector
+![Verbatim+ — Stress Detector Multimodal Clinical Observation](docs/assets/verbatim-plus-banner.png)
 
-**Clinical Psychological Companion**
+# Stress Detector & Verbatim+ — Android & Wear OS Companion
 
-Android · Galaxy Watch · Offline AI · Kubios-Inspired PRV · Continuous Skin Temperature
+Offline Android & Galaxy Watch clinical research companion combining 5-minute PPG stress classification, local counseling audio & diarization, Kubios-inspired PRV, opt-in Verbatim+ visual movement tracking, 40 psychometric instruments, and local Gemma 4 RAG.
 
-[![Pre-release v0.1.8-rc1](https://img.shields.io/badge/Pre--release-v0.1.8--rc1-15803D?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.8-rc1)
-[![Platform Android & Wear OS](https://img.shields.io/badge/Platform-Android%208.0%2B%20%26%20Wear%20OS%203.0%2B-334155?style=for-the-badge)](#g-installation--getting-started)
+[![Pre-release v0.1.9-rc2](https://img.shields.io/badge/Pre--release-v0.1.9--rc2%20(build%2011)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2)
+[![Baseline v0.1.8-rc1](https://img.shields.io/badge/Baseline-v0.1.8--rc1-15803D?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.8-rc1)
+[![Android CI](https://img.shields.io/github/actions/workflow/status/Adrian463588/android-stress-detection/android-ci.yml?branch=main&style=for-the-badge&label=Android%20CI)](https://github.com/Adrian463588/android-stress-detection/actions/workflows/android-ci.yml)
+[![Platform Android & Wear OS](https://img.shields.io/badge/Platform-Android%208.0%2B%20%26%20Wear%20OS%203.0%2B-334155?style=for-the-badge)](#system-requirements--build)
 [![License Non-Commercial Research](https://img.shields.io/badge/License-Non--Commercial%20Research-B45309?style=for-the-badge)](LICENSE)
-
-<p>
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.8-rc1/stress-detector-android-v0.1.8-rc1.apk">
-    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.8--rc1)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK" />
-  </a>
-  &nbsp;
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.8-rc1/stress-detector-wear-v0.1.2-rc1.apk">
-    <img src="https://img.shields.io/badge/Download-Galaxy%20Watch%20APK%20(v0.1.2--rc1)-166534?style=for-the-badge&logo=wearos&logoColor=white" alt="Download Galaxy Watch APK" />
-  </a>
-</p>
-
-[Installation Guide](#g-installation--getting-started) · [SHA-256](docs/releases/SHA256SUMS-v0.1.8-rc1.txt) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
-
-| Komponen | Versi (`versionCode`) | Kompatibilitas Minimum | Perangkat Fisik Terverifikasi | Status |
-|---|---|---|---|---|
-| Phone Android (`com.stressdetector`) | `0.1.8-rc1` (`9`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (Android 16 / SDK 36), Galaxy S20 Ultra (Android 13) | Terverifikasi (`1.099` JVM · `133` `androidTest`) |
-| Galaxy Watch (`com.stressdetector`) | `0.1.2-rc1` (`3`) | Wear OS / Android 9.0 (API 28) | Samsung Galaxy Watch5 Pro (`SM-R920`, Wear OS 6 / SDK 36) | Terverifikasi Live PPG, HR, PRV & Suhu Kulit |
 
 </div>
 
 ---
 
-## B. Project Overview
+## Quick Download & Install
 
-Stress Detector adalah aplikasi Android dan Wear OS pendamping penelitian psikologi yang memadukan pemantauan sinyal fisiologis tubuh, asesmen psikometri, pencatatan sesi konseling multimodal (**Verbatim+**), dan asisten kecerdasan buatan (**`AI+`**) yang berjalan seluruhnya di perangkat tanpa koneksi internet (*offline-first*).
+> **Release status:** [`android-v0.1.9-rc2`](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2) (`versionCode 11`, [release notes](docs/releases/android-v0.1.9-rc2.md)) adds **Verbatim+ Visual Observation** (`multimodal-behavior-v4`) with LibreFace 2.0 INT8 ONNX, MoveNet LiteRT, 4-tier adaptive thermal throttling, and append-only clinician review undo/history. Host JVM tests (`1,129/1,129`) and physical Samsung Galaxy S20 Ultra instrumentation (`33/33`) pass; paired Galaxy Watch5 Pro soak runs remain `BLOCKED`.
 
-Sensor optik *Photoplethysmography* (**PPG**) dan sensor suhu kulit kontinu (**`SKIN_TEMPERATURE_CONTINUOUS`**) dari Samsung Galaxy Watch mengirim data langsung ke ponsel melalui *Wear Data Layer* untuk klasifikasi stres ONNX independen (`ppg_green` & `ppg_ir`), analisis *Pulse Rate Variability* (**PRV**) terinspirasi Kubios (`PPI`, `RMSSD`, `SDNN`, `pNN50`, `SD1/SD2`, *Poincaré plot*, serta tren PRV terbanding), dan pemantauan respons termal kontinu selama sesi wawancara konseling. Di sisi ponsel, tersedia pula **40 instrumen psikometri**, kanvas tes proyektif, transkripsi suara luring (*Sherpa-ONNX* & *openSMILE*), serta asisten konseling **RAG** luring dengan Google Gemma 4 E2B lokal.
+<div align="center">
 
-Aplikasi ini dirancang secara eksplisit sebagai **purwarupa pendukung penelitian dan edukasi (*decision-support*)**, bukan alat diagnosis medis maupun pengganti layanan asesmen atau terapi dari psikolog dan dokter berlisensi.
+<p>
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-android-v0.1.9-rc2.apk">
+    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.9--rc2)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (v0.1.9-rc2)" />
+  </a>
+  &nbsp;
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-wear-v0.1.2-rc1.apk">
+    <img src="https://img.shields.io/badge/Download-Galaxy%20Watch%20APK%20(v0.1.2--rc1)-166534?style=for-the-badge&logo=wearos&logoColor=white" alt="Download Galaxy Watch APK (v0.1.2-rc1)" />
+  </a>
+</p>
+
+[All Releases](https://github.com/Adrian463588/android-stress-detection/releases) · [v0.1.9-rc2 Release Notes](docs/releases/android-v0.1.9-rc2.md) · [SHA-256 Checksums](docs/releases/SHA256SUMS-v0.1.9-rc2.txt) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+
+</div>
+
+### Install in 3 Steps
+
+1. **Install the Phone APK (`Android 8.0+`):** Download [`stress-detector-android-v0.1.9-rc2.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-android-v0.1.9-rc2.apk) directly on your device (allow *Install unknown apps*), or install via ADB preserving existing local sessions:
+   ```powershell
+   adb install -r -d stress-detector-android-v0.1.9-rc2.apk
+   ```
+2. **Optional — Install the Galaxy Watch APK (`Wear OS 3.0+`):** For live PPG, PRV, and continuous skin temperature, install [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-wear-v0.1.2-rc1.apk) on your Galaxy Watch and grant body-sensor permissions (`BODY_SENSORS`, `READ_HEART_RATE`, `READ_SKIN_TEMPERATURE`):
+   ```powershell
+   adb -s <watch-serial-or-ip> install -r -d stress-detector-wear-v0.1.2-rc1.apk
+   ```
+3. **Configure Offline Models:** Open **Stress Detector**, review the onboarding consents, and attach your local model directory (*Gemma 4 E2B* / *Sherpa-ONNX*) under **Profile → Penyimpanan offline**.
+
+### Release & Compatibility Matrix
+
+| Component | Version (`versionCode`) | Minimum SDK | Verified Hardware | Status |
+|---|---|---|---|---|
+| Phone Android (`com.stressdetector`) | `0.1.9-rc2` (`11`) | Android 8.0 Oreo (API 26) | Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Pre-release (`1,129` JVM · `33/33` S20 Ultra `androidTest`; paired Watch5 Pro soak `BLOCKED`) |
+| Phone Android Baseline (`com.stressdetector`) | `0.1.8-rc1` (`9`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (Android 16), Galaxy S20 Ultra (Android 13) | Prior pre-release (`133/133` dual-device `androidTest`) |
+| Galaxy Watch (`com.stressdetector`) | `0.1.2-rc1` (`3`) | Wear OS / Android 9.0 (API 28) | Samsung Galaxy Watch5 Pro (`SM-R920`, Wear OS 6) | Verified live PPG, HR, PRV & continuous skin temp |
 
 ---
 
-## C. User Flow Diagram
+## Project Overview
+
+**Stress Detector & Verbatim+** keeps all biosignal, speech, visual, and psychometric computation offline on the device:
+
+- **Home & History:** Fixed 300 s PPG stress classification (`[30, 270)s` core window, 180 s window, 10 s stride, max `7` valid windows) running independent ONNX models for `ppg_green` and `ppg_ir` (`ppg_red` diagnostic panel).
+- **Verbatim+ Clinical Workspace:** Synchronizes local microphone PCM, *Sherpa-ONNX* transcription/diarization, *openSMILE* `F0`/prosody, live Watch PPG/BPM/temperature, Kubios-inspired PRV (`PPI`, `RMSSD`, `SDNN`, `pNN50`, `SD1/SD2`, *Poincaré plot*), and optional opt-in camera observation.
+- **Psychometric Bank (`40` Instruments) & `AI+` Offline RAG:** Deterministic scoring, unified `MotionEvent` projective drawing canvas, and cited counseling assistance via local *Gemma 4 E2B*.
+
+> **Clinical & Scientific Guardrails:** All outputs support human observation and research education only (**decision-support**). The app does **not** perform clinical diagnosis, lie detection, emotion classification, biometric identification, or cross-modal psychological scoring. Camera blendshapes and research ONNX AU outputs stay explicitly separated from validated human-coded FACS benchmarks (`FACS_AU_ENABLED = false`), and zero raw video frames are saved (`RESEARCH_VIDEO_ENABLED = false`).
+
+---
+
+## Menu & Feature Screenshots
+
+Main menu screenshots come from physical **POCO X7 Pro + Samsung Galaxy Watch5 Pro (`SM-R920`)** (`v0.1.8-rc1`). Opt-in visual observation screens come from **Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13)**.
+
+### 1. Home — Live PPG & 5-Minute Stress Result
+
+| Live PPG Green & IR (`Watch5 Pro`) | Independent 5-Minute ONNX Result |
+| :---: | :---: |
+| <img src="docs/screenshots/home-monitoring-watch5pro.png" alt="Home — Live PPG Green dan IR dari Galaxy Watch5 Pro" width="250" /> | <img src="docs/screenshots/home-result-watch5pro.png" alt="Home — Hasil inferensi ONNX Green dan IR independen" width="250" /> |
+
+### 2. History & Verbatim+ Physiological / PRV Telemetry
+
+| History PRV Trends | Live PRV & Skin Temperature (`35.0 °C`) | Kubios-Inspired Poincaré Plot |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/history-prv-trends.png" alt="History — Tren PRV Terbanding" width="220" /> | <img src="docs/screenshots/verbatim-live-skintemp-watch5pro.png" alt="Verbatim+ — Live PPG dan Suhu Kulit" width="220" /> | <img src="docs/screenshots/verbatim-prv-poincare-watch5pro.png" alt="Verbatim+ — Poincare plot PRV" width="220" /> |
+
+### 3. Verbatim+ Opt-In Visual & Behavioral Observation
+
+| Opt-In Setup & Lens Toggle | Live Observation (`Detail pengukuran`) | Multi-Lane Timeline & Review |
+| :---: | :---: | :---: |
+| <img src="docs/evidence/visual-observation/after-setup-opt-in.png" alt="Verbatim+ Setup — Opt-in preview kamera dan lensa" width="220" /> | <img src="docs/evidence/visual-observation/after-live-visual.png" alt="Verbatim+ Live — Detail pengukuran gerakan wajah dan bahasa tubuh" width="220" /> | <img src="docs/evidence/visual-observation/after-review-visual.png" alt="Verbatim+ Review — Timeline observasi visual multi-jalur" width="220" /> |
+
+### 4. AI+ Offline Counselor, Psychometric Bank & Profile Vault
+
+| Psychometric Bank (`40` Tests) | `AI+` Offline Gemma 4 RAG | Profile & Encrypted Vault |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/phone-assessments-v0.1.8-rc1.png" alt="Bank Psikotes 40 Instrumen" width="220" /> | <img src="docs/screenshots/phone-ai-counselor-v0.1.8-rc1.png" alt="AI Counselor Gemma 4 Offline" width="220" /> | <img src="docs/screenshots/phone-profile-v0.1.8-rc1.png" alt="Profile — Kesiapan model offline dan arsip SAF ZIP" width="220" /> |
+
+---
+
+## Architecture & Visual Pipeline
 
 ```mermaid
 flowchart TD
-    W["Galaxy Watch5 Pro (Wear OS)<br/>PPG Green/IR/Red, HR, ACC<br/>& Continuous Skin Temperature"] -->|Wear Data Layer| P["Pemrosesan PPG & Model ONNX<br/>Klasifikasi Stres 5 Menit (Home & History)"]
+    W["Galaxy Watch (Wear OS)<br/>PPG Green/IR/Red, HR, ACC & Skin Temp"] -->|Wear Data Layer| P["PPG Processor & ONNX Engine<br/>5-Min Stress Detection (Home & History)"]
+    U["Psychometric Bank (40 Tests)<br/>Deterministic & Projective Canvas"] --> S["Scoring & Kinematics"]
+    W -->|Live PPG, PRV & Temp| VP["Verbatim+ Workspace<br/>Audio, F0, Sherpa STT/Diarization, PRV & Opt-In Camera"]
+    C["Opt-In Camera (CameraX)<br/>MediaPipe 478 + LibreFace 2.0 INT8 + MoveNet LiteRT"] -->|Transient Memory Frames| VE["VisualObservationEngine<br/>30s Median+MAD, Thermal Policy & Batch Flush"]
+    VE -->|Encrypted Evidence Events| VP
+    P & S & VP -->|Consented Context Only| AI["AI+ Offline Counselor<br/>Local Gemma 4 E2B + Hybrid RAG"]
+    P & S & VP & AI --> DB["Encrypted Local Storage (Room v27 + SQLCipher)<br/>PDF/CSV/TXT Export & SHA-256 SAF ZIP Archive"]
+```
 
-    U["Bank Psikotes (40 Instrumen)<br/>Kognitif, Kepribadian, Minat & Proyektif"] --> S["Scoring Deterministik & Telemetri<br/>Skor Subskala, Grafik & Analisis Gambar Lokal"]
+### Shared-Backbone Visual Processing & Robust Baseline
 
-    S --> V["Layar Hasil Universal<br/>Visualisasi, Tabel Skor & Interpretasi Dasar"]
+Running multiple full vision backbones simultaneously drains battery and heats mobile devices quickly. **Verbatim+ (`multimodal-behavior-v4`)** runs MediaPipe `FaceLandmarker` (`478` landmarks + iris gaze) once per frame, feeds a `224×224` aligned face crop into dynamic-INT8 **LibreFace 2.0 ONNX**, decimates pose tracking (`160 ms`) through TFHub **MoveNet Lightning INT8** (`2.89 MB`) / **Thunder FP16** (`12.58 MB`) on LiteRT (`1.4.2`), buffers `64` frames in `Megc2026TemporalSpotter`, and steps down cleanly under [`VisualThermalPolicy.kt`](app/src/main/java/com/stressdetector/mobile/visual/processing/VisualThermalPolicy.kt).
 
-    V -->|"Bahas Hasil (dengan Izin)"| AI["AI Counselor (AI+)<br/>Gemma 4 Offline + RAG Materi Konseling"]
-    P -->|"Konteks Fisiologis"| AI
+<details>
+<summary><strong>Movement Calibration & Hysteresis Details (`MovementDetector.kt`)</strong></summary>
 
-    W -->|Live PPG, PRV & Suhu Kulit| VP["Verbatim+ Clinical Workspace<br/>Audio, Pitch F0, Sherpa-ONNX, PRV Kubios & Termal"]
-    VP -->|"Transkrip, Marker & Ringkasan"| AI
+Each visual signal stream spends `CALIBRATION_MS = 30,000 ms` collecting calm resting frames, computes the median `b` and median absolute deviation `MAD = median(|samples - b|)`, and scales deviations with a per-feature noise floor `ε`:
 
-    P & V & VP & AI --> DB["Penyimpanan Terenkripsi Room (SQLCipher)<br/>Ekspor PDF/CSV/TXT & Arsip SAF ZIP"]
+$$z = \frac{|x - b|}{1.4826 \times \mathrm{MAD} + \varepsilon}$$
+
+An observation candidate opens when `z >= 3.5` (`ON_Z`), records its apex, and closes when `z < 2.0` (`OFF_Z`). Pause/resume preserves existing calibration, while continuous tracking gaps `>= 5,000 ms` (`RESET_GAP_MS`) reset baseline calibration. Clinician review decisions and notes live in append-only encrypted revisions (`VisualReviewRevision`) with reversible undo (`Urungkan`) and are excluded from CSV and PDF exports.
+
+</details>
+
+---
+
+## System Requirements & Build
+
+- **Phone:** Android `8.0+` (API `26+`), ARM64 recommended, camera optional (audio-only works without camera permission).
+- **Watch (optional):** Samsung Galaxy Watch4/5/6 running Wear OS `3.0+`.
+- **Host:** JDK `17`, Android SDK (`compileSdk 35`, `NDK 28.0.13004108`, `CMake 3.22.1`), Python `3.12+` with `pyyaml`, `onnx`, `onnxruntime` for visual model setup.
+
+```powershell
+# Build debug & R8 release APKs (Phone + Wear)
+.\gradlew.bat -PverbatimVisualAvailable=true :app:assembleProductionDebug :app:assembleProductionRelease :wear:assembleProductionDebug :wear:assembleProductionRelease
+
+# Run all 1,129 JVM unit & parity tests + Lint
+.\gradlew.bat -PverbatimVisualAvailable=true :shared:test :inference:testProductionDebugUnitTest :wear:testProductionDebugUnitTest :app:testProductionDebugUnitTest :app:lintProductionDebug :wear:lintProductionDebug
+
+# Rollback compile with visual capture disabled (preserves Room v27 compatibility)
+.\gradlew.bat -PverbatimVisualAvailable=false :app:compileProductionDebugKotlin
+
+# Publication safety unit suite
+python scripts/test_publication_safety.py
 ```
 
 ---
 
-## D. Technology Stack & Framework
+## Verification, Limitations & License
 
-| Teknologi / Komponen | Fungsi pada Aplikasi | Alasan Penggunaan |
-|---|---|---|
-| Kotlin & Jetpack Compose (`1.9.0`, Material 3 `1.3.2`) | UI deklaratif Light/Dark pada Phone dan Wear OS | Responsif lintas ukuran layar, aksesibilitas TalkBack, lulus skala teks `200%` |
-| Android SDK (`minSdk 26`, `targetSdk 34`) & Wear OS (`minSdk 28`, Samsung Health Sensor SDK `1.4.1`) | Akuisisi sensor PPG/HR/suhu kulit kontinu, *Foreground Service*, dan *Wear Data Layer* | Streaming biosinyal stabil saat layar mati lengkap dengan *flush* periodik suhu kulit 30 detik & izin Wear OS 6 |
-| MVVM & Modular Architecture (`:app`, `:wear`, `:shared`, `:inference`) | Pemisahan `ViewModel`, logika domain, protokol transmisi, dan inferensi ML | Uji unit JVM modular (`1.099` test) dan batas tanggung jawab bersih |
-| ONNX Runtime (`1.22.0`) | Inferensi lokal model klasifikasi stres PPG Green & IR independen | Eksekusi deterministik dengan paritas numerik `< 1e-5` terhadap pipeline pelatihan |
-| LiteRT-LM (`0.13.1`) & Google Gemma 4 E2B (impor lokal) | LLM luring dan analisis visi multimodal pada gambar proyektif | Penalaran teks & gambar langsung di perangkat tanpa internet |
-| Offline RAG (BM25 + Embedding Lokal + PDFBox-Android) | Indeks & pencarian korpus konseling (`.json` & `.pdf`) lokal | Jawaban `AI+` selalu menyertakan sitasi sumber terstruktur (`[S1]`, `[S2]`) |
-| Sherpa-ONNX (`1.13.4`) & openSMILE (`3.0.2`) | STT luring (Indonesia/Inggris), VAD, diarisasi, dan ekstraksi prosodi (`F0`, `eGeMAPS`) | Analisis percakapan `Verbatim+` lokal tanpa mengirim rekaman audio keluar |
-| Room Database (`2.7.2` + SQLCipher `4.17.0`) & SAF | Penyimpanan terenkripsi lokal (migrasi teruji `v15 → v26`) & arsip ZIP | Melindungi kerahasiaan data penelitian dengan ekspor/impor portabel terverifikasi SHA-256 |
-| OWASP MASVS Hardening | Integritas APK, proteksi JNI, SHA-256 aset katalog, dan `AndroidKeyStore` | Melindungi keutuhan build dan berkas protokol asesmen luring |
-
----
-
-## E. Application Features
-
-1. **Real-Time PPG Stress Detection (`Home` & `History`):** Sesi 300 detik dari Galaxy Watch (inti analisis 240 detik, window 180 detik, maks. 7 window valid) dengan evaluasi ONNX independen untuk `ppg_green` dan `ppg_ir` (`ppg_red` di panel lipat `Detail pengukuran`), *timeout* data awal 20 detik, penggantian sesi Watch usang otomatis (`PpgSessionController`), dan histori kalender.
-2. **Galaxy Watch5 Pro Integration (`:wear`):** Aplikasi Wear OS pendamping dengan dukungan izin kesehatan Wear OS 6 (`READ_SKIN_TEMPERATURE`, `READ_HEART_RATE`, `READ_HEALTH_DATA_IN_BACKGROUND`), *flush* periodik suhu kulit 30 detik untuk pengumpulan saat layar mati, dan sinkronisasi *Wear Data Layer*.
-3. **Verbatim+ Clinical Workspace:** Perekaman audio lokal, grafik waveform & pitch F0 konsisten (metrik teknis `RMS`/`ZCR`/`Clipping`/`openSMILE` terlipat di `Detail akustik`), tombol **`Hubungkan Watch`** di tengah sesi tanpa memutus audio, kontrol sticky `Jeda` / `Tandai` / `Hentikan & simpan`, penghentian andal dari notifikasi latar belakang (`UnifiedSessionNotificationReceiver`), transkripsi & diarisasi lokal, pemutaran audio sinkron, serta ekspor TXT/CSV/PDF/ZIP.
-4. **Kubios-Inspired PRV Analytics & Comparable Trends:** Analisis PRV per kanal independen (`Mean/Median PPI`, `SDNN (N-1)`, `RMSSD`, `pNN50`, `SD1`/`SD2`, *Poincaré plot*, tachogram interval nadi, guardrail spektral `LF/HF` ≥ 300 detik & kualitas ritme), serta `History → Tren PRV Terbanding` terpisah per protokol, kanal PPG, dan pemakai Watch.
-5. **Continuous Skin Temperature Monitoring (`CANDIDATE_OBSERVE_ONLY`):** Pemantauan suhu kulit dan suhu sekitar kontinu langsung dari Galaxy Watch5 Pro (`Menunggu → Kalibrasi → Aktif`, `Δ°C` terhadap baseline, grafik termal live, dan ringkasan Review `Median`, `Rentang`, `Sekitar`, `Valid N/N`) dengan kebijakan observasional non-diagnostik (`autoMarkerEnabled = false`).
-6. **Psychometric Assessment (`40` Instrumen) & Projective Canvas:** 40 alat tes kognitif, kepribadian, sikap kerja, skrining eksploratif, minat, dan proyektif (`Wartegg`, `Rorschach`, `HTP`, `DAP`, `Baum`) dengan kanvas digital, grafik khusus instrumen, dan visi multimodal Gemma 4 lokal.
-7. **AI Counselor (`AI+`):** Asisten percakapan luring berbasis RAG (`AdaptiveCounselingRouter`) dengan sitasi sumber lokal, *Text-to-Speech* opsional, isolasi per partisipan, dan kontrol persetujuan data.
-8. **Security, Offline-First & Data Portability:** 100% pemrosesan di perangkat, enkripsi SQLCipher + `AndroidKeyStore`, serta ekspor/impor arsip SAF ZIP terverifikasi SHA-256.
-
----
-
-## F. Application Screenshots
-
-Tangkapan layar pemantauan biosinyal, suhu kulit kontinu, dan analisis PRV diambil langsung dari perangkat fisik berpasangan **POCO X7 Pro (Android 16)** + **Samsung Galaxy Watch5 Pro (`SM-R920`, Wear OS 6)**; tangkapan layar Bank Psikotes dan `AI+` menggunakan data demonstrasi anonim.
-
-| Home — Live PPG Green & IR (Watch5 Pro) | Home — Hasil ONNX Independen 5 Menit |
-| :---: | :---: |
-| <img src="docs/screenshots/home-monitoring-watch5pro.png" alt="Live PPG Green dan IR dari Galaxy Watch5 Pro" width="260" /> | <img src="docs/screenshots/home-result-watch5pro.png" alt="Hasil inferensi ONNX Green dan IR independen" width="260" /> |
-| Aliran PPG Green (`25,2 Hz`) dan IR (`100,4 Hz`) live saat sesi 300 detik berlangsung. | Hasil klasifikasi independen Green & IR yang lolos SQA (`7/7` window inti) beserta sinyal terfilter. |
-
-| Verbatim+ — Live PPG, Suhu Kulit & PRV | Verbatim+ — Review Multimodal & Suhu Kulit |
-| :---: | :---: |
-| <img src="docs/screenshots/verbatim-live-skintemp-watch5pro.png" alt="Live PPG, Suhu Kulit 35.0 C Aktif, dan PRV" width="260" /> | <img src="docs/screenshots/verbatim-review-skintemp-watch5pro.png" alt="Review sesi Verbatim+ dengan Median BPM dan Suhu Kulit" width="260" /> |
-| Suhu kulit kontinu aktif (`35,0 °C`, `↑ 0,3 °C baseline`), gelombang PPG Green, dan `RMSSD`/`SDNN` live. | Ringkasan pascasesi `5:59`: `Median BPM 76`, `Median suhu kulit 34,7 °C` (`34,3–35,0 °C`, `Valid 5/5`), dan timeline sinkron. |
-
-| Verbatim+ — Analisis PRV & Poincaré Plot | History — Ringkasan & Tren PRV Terbanding |
-| :---: | :---: |
-| <img src="docs/screenshots/verbatim-prv-poincare-watch5pro.png" alt="Tachogram PPI dan Poincare plot PRV" width="260" /> | <img src="docs/screenshots/history-prv-trends.png" alt="History sesi stres dan Tren PRV Terbanding" width="260" /> |
-| Tachogram PPI, *Poincaré plot* (`n = 322`, `SD1`/`SD2`), dan guardrail kualitas analisis frekuensi. | Ringkasan harian, tren mingguan, dan tren PRV terbanding terpisah menurut protokol, kanal, dan pemakai Watch. |
-
-| Bank Psikotes (`40` Instrumen) | AI Counselor (`AI+`) Offline RAG |
-| :---: | :---: |
-| <img src="docs/screenshots/phone-assessments-v0.1.8-rc1.png" alt="Bank Psikotes 40 Instrumen" width="260" /> | <img src="docs/screenshots/phone-ai-counselor-v0.1.8-rc1.png" alt="AI Counselor Gemma 4 Offline" width="260" /> |
-| Katalog 40 instrumen psikometri, filter kategori, pencarian, dan riwayat hasil tersimpan. | Diskusi hasil asesmen berbasis sitasi materi konseling menggunakan Gemma 4 luring. |
-
----
-
-## G. Installation & Getting Started
-
-1. **Bangun dari Source atau Unduh APK Rilis:**
-   - Bangun lokal:
-     ```powershell
-     .\gradlew.bat :app:assembleProductionDebug :wear:assembleProductionDebug
-     ```
-   - Atau unduh [`stress-detector-android-v0.1.8-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.8-rc1/stress-detector-android-v0.1.8-rc1.apk) dan [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.8-rc1/stress-detector-wear-v0.1.2-rc1.apk), lalu verifikasi digest pada [`SHA256SUMS-v0.1.8-rc1.txt`](docs/releases/SHA256SUMS-v0.1.8-rc1.txt).
-2. **Instal Aplikasi Android (Preservasi Data):**
-   ```powershell
-   adb install -r -d app-production-debug.apk
-   ```
-3. **Instal Aplikasi Pendamping Galaxy Watch (Preservasi Data):**
-   ```powershell
-   adb -s <serial-atau-ip-watch> install -r -d wear-production-debug.apk
-   ```
-   *(Pada Wear OS 6 / Android 16, pastikan izin `BODY_SENSORS`, `READ_HEART_RATE`, dan `READ_SKIN_TEMPERATURE` aktif agar aliran PPG, HR, dan suhu kulit kontinu berjalan penuh.)*
-4. **Hubungkan Perangkat & Siapkan Model Offline:** Berikan izin onboarding di layar *Home*, pasangkan Galaxy Watch pada akun Wear OS yang sama, dan hubungkan folder model lokal (*Gemma 4* & *Sherpa-ONNX*) melalui **Profile → Penyimpanan offline**.
-5. **Jalankan Fitur Utama & Kelola Data:** Akses 40 alat tes di **AI+ (⋮) → Asesmen psikometri**, rekam sesi konseling di **Verbatim+**, pantau sesi PPG 5 menit di **Home / History**, dan kelola cadangan terenkripsi di **Profile → Data lokal**.
-
----
-
-## H. Verification, Privacy & Limitations
-
-Seluruh data asesmen, audio, biosinyal, dan percakapan disimpan di penyimpanan internal terenkripsi (`Room SQLCipher` + `AndroidKeyStore`) tanpa telemetri *cloud*.
-
-| Area Fitur | Status Verifikasi Saat Ini | Keterangan & Batasan Nyata |
-|---|---|---|
-| Deteksi Stres PPG 5 Menit (`Home` & `History`, ONNX Green & IR) | **Terverifikasi Dual-Device (POCO X7 Pro + Watch5 Pro)** | Sesi fisik 300 dtk lulus (`7/7` window inti Green & IR, `0` batch hilang, tahan layar mati) & paritas ONNX perangkat (`133/133` `androidTest`). |
-| `Verbatim+` (Audio, Pitch F0, Sherpa STT, PRV Kubios, Mid-Session Watch Reconnect, Notifikasi Stop) | **Terverifikasi Dual-Device (POCO X7 Pro + Watch5 Pro)** | Transkripsi luring, konsistensi F0, koneksi ulang Watch tanpa memutus audio, penghentian dari notifikasi, dan paritas numerik PRV terhadap NumPy/SciPy terverifikasi. |
-| Pemantauan Suhu Kulit Kontinu (`SKIN_TEMPERATURE_CONTINUOUS`) | **Terverifikasi Dual-Device (Watch5 Pro, `CANDIDATE_OBSERVE_ONLY`)** | Sesi fisik `5:59` pada Watch5 Pro (layar mati) menghasilkan `5/5` sampel valid (`34,3–35,0 °C`, `↑ 0,3 °C baseline`, `Sekitar: 35,2 °C`); penanda otomatis tetap nonaktif sesuai kebijakan observasi. |
-| 40 Instrumen Psikometri, Kanvas Proyektif & `AI+` RAG | **Terverifikasi (Software & Perangkat Ponsel)** | Skor tanpa tabel norma resmi ditampilkan sebagai **skor mentah/eksploratif**; uji *active stylus* (`S Pen`), soak 60–120 menit, dan *expert judgment* psikolog klinis masih tertunda. |
-
----
-
-## I. License & Usage Restrictions
-
-Karya perangkat lunak asli dalam repositori ini didistribusikan di bawah ketentuan khusus [**Research, Educational and Non-Commercial Use Only License**](LICENSE):
-
-- **Penggunaan yang Diizinkan:** Pembelajaran pribadi, kegiatan akademik dan pengajaran, penelitian ilmiah nonkomersial, serta evaluasi purwarupa akademik. Modifikasi dan distribusi ulang secara nonkomersial diperbolehkan selama mencantumkan atribusi kepada penulis asli (**Adrian Syah Abidin**), mempertahankan pemberitahuan hak cipta, dan menerapkan ketentuan lisensi yang sama.
-- **Larangan Tegas:**
-  1. Dilarang menjual, memonetisasi, menyewakan, atau menggunakan perangkat lunak ini untuk keperluan komersial dalam bentuk apa pun tanpa izin tertulis dari pemegang hak cipta.
-  2. Dilarang menggunakan aplikasi ini beserta seluruh keluaran biosinyal, skor psikotes, atau jawaban `AI+` sebagai layanan konsultasi, konseling, asesmen psikologis resmi, diagnosis, maupun terapi profesional terhadap klien atau pasien nyata.
-- **Klarifikasi Status Lisensi:** Lisensi khusus ini menjadikan repositori ini berstatus **perangkat lunak riset akademik *source-available*** — **bukan** GPL-3.0 dan **bukan** lisensi *Open Source* menurut definisi OSI.
-- **Komponen Pihak Ketiga & Hak Cipta Instrumen Tes:** Pustaka *open-source* pihak ketiga, `openSMILE 3.0.2`, SDK Samsung/Google, bobot model AI eksternal, serta hak kekayaan intelektual alat tes psikometri penerbit tetap tunduk pada lisensi dan pemiliknya masing-masing sebagaimana dirinci dalam [**THIRD_PARTY_NOTICES.md**](THIRD_PARTY_NOTICES.md).
-
----
-
-## J. Author
-
-<div align="center">
-
-**Developed by Adrian Syah Abidin**  
-Copyright © 2026 Adrian Syah Abidin.
-
-</div>
+- **Verified (`v0.1.9-rc2`):** `1,129 / 1,129` JVM unit tests PASS (`:shared` 45, `:inference` 34, `:wear` 36, `:app` 1,014), Android Lint PASS, R8 release APKs verified ([`SHA256SUMS-v0.1.9-rc2.txt`](docs/releases/SHA256SUMS-v0.1.9-rc2.txt)), `33 / 33` physical Galaxy S20 Ultra (`SM-G988B`, Android 13) instrumentation tests PASS (`64.675 s`; CPU `P50 83.76 ms` / `P95 131.17 ms` / `11.05 fps` / `PSS +57,993 KB` / thermal `0`; GPU `P50 91.24 ms` / `P95 111.20 ms` / `10.98 fps` / thermal `0`), with `Active Camera Clients: []` and `0` raw stored media files. See [`android-v0.1.9-rc2.md`](docs/releases/android-v0.1.9-rc2.md).
+- **Blocked / Open:** Paired Watch5 Pro soak runs (`60/120` min & live concurrent A/B/C benchmarks), `S Pen` hardware checks, human-coded FACS benchmarks (`DISFA`/`BP4D`), `>=60 FPS` spotting (`SAMM`/`CAS(ME)3`), external `openface3_multitask`/`pyfeat_student_au`/`megc2026_tcn` weights, physical tablet TalkBack sweep, and public model redistribution review.
+- **License:** [**Research, Educational and Non-Commercial Use Only License**](LICENSE) (source-available non-commercial; not OSI Open Source). See [**`THIRD_PARTY_NOTICES.md`**](THIRD_PARTY_NOTICES.md). Copyright © 2026 **Adrian Syah Abidin**.

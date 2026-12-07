@@ -1,0 +1,373 @@
+import groovy.json.JsonOutput
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+def visualBaseDir = layout.buildDirectory.dir("generated/visualAssets")
+def visualDir = layout.buildDirectory.dir("generated/visualAssets/visual")
+def modelsDir = layout.buildDirectory.dir("generated/visualAssets/models")
+def intermediateLibreFaceDir = layout.buildDirectory.dir("intermediates/librefaceVisual")
+def quantizeScript = file("../scripts/quantize_libreface_encoder.py")
+def pythonBin = providers.gradleProperty("pythonExecutable").orElse("python").get()
+
+def sha256Hex = { File file ->
+    def digest = MessageDigest.getInstance("SHA-256")
+    file.withInputStream { stream ->
+        byte[] buf = new byte[65536]
+        int read
+        while ((read = stream.read(buf)) != -1) {
+            digest.update(buf, 0, read)
+        }
+    }
+    digest.digest().encodeHex().toString()
+}
+
+def verifyModel = { File file, spec ->
+    file.isFile() && file.length() == spec.bytes && sha256Hex(file) == spec.sha256
+}
+
+def downloadVerifiedFile = { Map spec, File target ->
+    if (verifyModel(target, spec)) return
+    if (gradle.startParameter.offline) {
+        throw new GradleException("Missing verified model: ${target.name}")
+    }
+    target.parentFile.mkdirs()
+    def staged = new File(target.parentFile, "${target.name}.part")
+    try {
+        URI uri = new URI(spec.url as String)
+        HttpURLConnection conn = null
+        int hops = 0
+        while (hops < 6) {
+            conn = (HttpURLConnection) uri.toURL().openConnection()
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 20000
+            conn.readTimeout = 60000
+            int code = conn.responseCode
+            if (code in [301, 302, 303, 307, 308]) {
+                def location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (!location) throw new GradleException("Redirect without Location for ${spec.name}")
+                uri = uri.resolve(location)
+                hops++
+            } else {
+                break
+            }
+        }
+        conn.inputStream.withCloseable { stream ->
+            staged.withOutputStream { out ->
+                byte[] buf = new byte[65536]
+                int read
+                while ((read = stream.read(buf)) != -1) {
+                    out.write(buf, 0, read)
+                }
+            }
+        }
+        if (!verifyModel(staged, spec)) {
+            throw new GradleException("Model integrity check failed: ${target.name} (got len=${staged.length()}, sha=${sha256Hex(staged)})")
+        }
+        java.nio.file.Files.move(staged.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        staged.delete()
+    }
+}
+
+def mediaPipeModels = [
+    [
+        id: "mediapipe_face_landmarker",
+        name: "face_landmarker.task",
+        assetPath: "visual/face_landmarker.task",
+        url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
+        sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+        bytes: 3758596L,
+        sourceRepo: "google-ai-edge/mediapipe",
+        version: "0.10.26.1",
+        inputTensorShape: "1x192x192x3 (float16 internal)",
+        licenseId: "Apache-2.0",
+        nonCommercialResearchOnly: false,
+        minDeviceTier: "STANDARD"
+    ],
+    [
+        id: "mediapipe_pose_landmarker_lite",
+        name: "pose_landmarker_lite.task",
+        assetPath: "visual/pose_landmarker_lite.task",
+        url: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+        sha256: "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+        bytes: 5777746L,
+        sourceRepo: "google-ai-edge/mediapipe",
+        version: "0.10.26.1",
+        inputTensorShape: "1x256x256x3 (float16 internal)",
+        licenseId: "Apache-2.0",
+        nonCommercialResearchOnly: false,
+        minDeviceTier: "STANDARD"
+    ]
+]
+
+def liteRtPoseModels = [
+    [
+        id: "movenet_lightning_int8",
+        name: "movenet_singlepose_lightning_int8.tflite",
+        assetPath: "models/movenet_singlepose_lightning_int8.tflite",
+        url: "https://tfhub.dev/google/lite-model/movenet/singlepose/lightning/tflite/int8/4?lite-format=tflite",
+        sha256: "cd7cc22fa946e5d146a7b98d496853e1923e22828d3972d579973f27f91bb105",
+        bytes: 2894840L,
+        sourceRepo: "tensorflow/tfhub-movenet",
+        version: "v4-int8",
+        inputTensorShape: "1x192x192x3 uint8 RGB",
+        licenseId: "Apache-2.0",
+        nonCommercialResearchOnly: false,
+        minDeviceTier: "STANDARD"
+    ],
+    [
+        id: "movenet_thunder_fp16",
+        name: "movenet_singlepose_thunder_fp16.tflite",
+        assetPath: "models/movenet_singlepose_thunder_fp16.tflite",
+        url: "https://tfhub.dev/google/lite-model/movenet/singlepose/thunder/tflite/float16/4?lite-format=tflite",
+        sha256: "41641538679ec79b07d4101e591dda47d098c09af29607674b2a40b8a3798dd3",
+        bytes: 12584128L,
+        sourceRepo: "tensorflow/tfhub-movenet",
+        version: "v4-fp16",
+        inputTensorShape: "1x256x256x3 uint8 RGB",
+        licenseId: "Apache-2.0",
+        nonCommercialResearchOnly: false,
+        minDeviceTier: "HIGH_PERF"
+    ]
+]
+
+def libreFaceNupkg = [
+    name: "libreface.2.0.0.nupkg",
+    url: "https://api.nuget.org/v3-flatcontainer/libreface/2.0.0/libreface.2.0.0.nupkg",
+    sha256: "d4bde57213078f4e0f3fda2029e2cd5a340beccfac90a2676686c7b625ac0a53",
+    bytes: 83964939L
+]
+
+def libreFaceHeadIntensity = [
+    entry: "contentFiles/any/any/LibreFace_AU_Intensity.onnx",
+    name: "libreface_au_intensity.onnx",
+    sha256: "9c0c23a826e326ff6a5c9545e9792ec1624d0254588e5f3ab3bfef0e270dc374",
+    bytes: 289061L
+]
+def libreFaceHeadPresence = [
+    entry: "contentFiles/any/any/LibreFace_AU_Presence.onnx",
+    name: "libreface_au_presence.onnx",
+    sha256: "a789de833cfb69a54e7706dd30a0935faa04e6a7273449ff5e564aeb61e99087",
+    bytes: 289059L
+]
+def libreFaceEncoderFp32 = [
+    entry: "contentFiles/any/any/LibreFace_AU_Encoder.onnx",
+    name: "LibreFace_AU_Encoder.onnx",
+    sha256: "2eaf01eb6dffe3b6f50f8e84eb1ecf315e332c972fd77e12187a7bb956575d8c",
+    bytes: 44883922L
+]
+
+def prepareVisualModels = tasks.register("prepareVisualModels") {
+    inputs.property("mediaPipe", mediaPipeModels.toString())
+    inputs.property("liteRtPose", liteRtPoseModels.toString())
+    inputs.property("libreFace", libreFaceNupkg.sha256)
+    outputs.dir(visualBaseDir)
+    doLast {
+        def mpOut = visualDir.get().asFile
+        def modelsOut = modelsDir.get().asFile
+        def lfInter = intermediateLibreFaceDir.get().asFile
+        mpOut.mkdirs()
+        modelsOut.mkdirs()
+        lfInter.mkdirs()
+
+        def manifestEntries = []
+
+        mediaPipeModels.each { spec ->
+            def target = new File(mpOut, spec.name as String)
+            downloadVerifiedFile(spec, target)
+            manifestEntries << [
+                modelId: spec.id,
+                assetPath: spec.assetPath,
+                sourceRepo: spec.sourceRepo,
+                version: spec.version,
+                sha256: spec.sha256,
+                bytes: spec.bytes,
+                inputTensorShape: spec.inputTensorShape,
+                licenseId: spec.licenseId,
+                nonCommercialResearchOnly: spec.nonCommercialResearchOnly,
+                minDeviceTier: spec.minDeviceTier,
+                availability: "BUNDLED_VERIFIED"
+            ]
+        }
+
+        liteRtPoseModels.each { spec ->
+            def target = new File(modelsOut, spec.name as String)
+            downloadVerifiedFile(spec, target)
+            manifestEntries << [
+                modelId: spec.id,
+                assetPath: spec.assetPath,
+                sourceRepo: spec.sourceRepo,
+                version: spec.version,
+                sha256: spec.sha256,
+                bytes: spec.bytes,
+                inputTensorShape: spec.inputTensorShape,
+                licenseId: spec.licenseId,
+                nonCommercialResearchOnly: spec.nonCommercialResearchOnly,
+                minDeviceTier: spec.minDeviceTier,
+                availability: "BUNDLED_VERIFIED"
+            ]
+        }
+
+        def nupkgFile = new File(lfInter, libreFaceNupkg.name as String)
+        downloadVerifiedFile(libreFaceNupkg, nupkgFile)
+
+        def extractZipEntry = { ZipFile zip, String entryName, File outFile ->
+            def entry = zip.getEntry(entryName)
+            if (entry == null) throw new GradleException("Missing entry ${entryName} in ${nupkgFile.name}")
+            outFile.parentFile.mkdirs()
+            def staged = new File(outFile.parentFile, "${outFile.name}.part")
+            try {
+                zip.getInputStream(entry).withCloseable { input ->
+                    staged.withOutputStream { out ->
+                        byte[] buf = new byte[65536]
+                        int read
+                        while ((read = input.read(buf)) != -1) {
+                            out.write(buf, 0, read)
+                        }
+                    }
+                }
+                java.nio.file.Files.move(staged.toPath(), outFile.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                staged.delete()
+            }
+        }
+
+        def intensityFile = new File(modelsOut, libreFaceHeadIntensity.name)
+        def presenceFile = new File(modelsOut, libreFaceHeadPresence.name)
+        def fp32File = new File(lfInter, libreFaceEncoderFp32.name)
+        def int8File = new File(modelsOut, "libreface_au_encoder_int8.onnx")
+
+        new ZipFile(nupkgFile).withCloseable { zip ->
+            if (!verifyModel(intensityFile, libreFaceHeadIntensity)) {
+                extractZipEntry(zip, libreFaceHeadIntensity.entry, intensityFile)
+                if (!verifyModel(intensityFile, libreFaceHeadIntensity)) {
+                    throw new GradleException("Checksum mismatch for ${intensityFile.name}")
+                }
+            }
+            if (!verifyModel(presenceFile, libreFaceHeadPresence)) {
+                extractZipEntry(zip, libreFaceHeadPresence.entry, presenceFile)
+                if (!verifyModel(presenceFile, libreFaceHeadPresence)) {
+                    throw new GradleException("Checksum mismatch for ${presenceFile.name}")
+                }
+            }
+            if (!int8File.isFile() || int8File.length() == 0L) {
+                if (!verifyModel(fp32File, libreFaceEncoderFp32)) {
+                    extractZipEntry(zip, libreFaceEncoderFp32.entry, fp32File)
+                    if (!verifyModel(fp32File, libreFaceEncoderFp32)) {
+                        throw new GradleException("Checksum mismatch for ${fp32File.name}")
+                    }
+                }
+                def candidates = [pythonBin, "python3", "python"].unique()
+                boolean quantized = false
+                for (String exe : candidates) {
+                    try {
+                        def proc = new ProcessBuilder(exe, quantizeScript.absolutePath, fp32File.absolutePath, int8File.absolutePath)
+                            .redirectErrorStream(true)
+                            .start()
+                        def out = proc.inputStream.getText("UTF-8")
+                        int rc = proc.waitFor()
+                        if (rc == 0 && int8File.isFile() && int8File.length() > 1000000L) {
+                            quantized = true
+                            logger.lifecycle("Quantized LibreFace encoder via ${exe}: ${out.trim()}")
+                            break
+                        } else {
+                            int8File.delete()
+                        }
+                    } catch (Exception ignored) {
+                        int8File.delete()
+                    }
+                }
+                if (!quantized) {
+                    logger.warn("Python onnxruntime unavailable; libreface_au_encoder_int8 marked EXTERNAL_WEIGHT_REQUIRED")
+                }
+            }
+        }
+
+        manifestEntries << [
+            modelId: "libreface_au_encoder_int8",
+            assetPath: "models/libreface_au_encoder_int8.onnx",
+            sourceRepo: "ihp-lab/LibreFace (NuGet 2.0.0 RepVGG quantized INT8)",
+            version: "2.0.0-int8",
+            sha256: int8File.isFile() ? sha256Hex(int8File) : "",
+            bytes: int8File.isFile() ? int8File.length() : 0L,
+            inputTensorShape: "1x3x224x224 float32 RGB ImageNet-normalized",
+            licenseId: "USC-Non-Commercial-Research",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "STANDARD",
+            availability: int8File.isFile() ? "BUNDLED_VERIFIED" : "EXTERNAL_WEIGHT_REQUIRED"
+        ]
+        manifestEntries << [
+            modelId: "libreface_au_intensity",
+            assetPath: "models/libreface_au_intensity.onnx",
+            sourceRepo: "ihp-lab/LibreFace (NuGet 2.0.0)",
+            version: "2.0.0",
+            sha256: libreFaceHeadIntensity.sha256,
+            bytes: libreFaceHeadIntensity.bytes,
+            inputTensorShape: "1x512 float32 feature",
+            licenseId: "USC-Non-Commercial-Research",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "STANDARD",
+            availability: "BUNDLED_VERIFIED"
+        ]
+        manifestEntries << [
+            modelId: "libreface_au_presence",
+            assetPath: "models/libreface_au_presence.onnx",
+            sourceRepo: "ihp-lab/LibreFace (NuGet 2.0.0)",
+            version: "2.0.0",
+            sha256: libreFaceHeadPresence.sha256,
+            bytes: libreFaceHeadPresence.bytes,
+            inputTensorShape: "1x512 float32 feature",
+            licenseId: "USC-Non-Commercial-Research",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "STANDARD",
+            availability: "BUNDLED_VERIFIED"
+        ]
+        manifestEntries << [
+            modelId: "openface3_multitask",
+            assetPath: "models/openface3_multitask.onnx",
+            sourceRepo: "CMU-MultiComp-Lab/OpenFace-3.0",
+            version: "3.0-quantized",
+            sha256: "",
+            bytes: 0L,
+            inputTensorShape: "1x3x224x224 float32 RGB",
+            licenseId: "CMU-Non-Commercial-Research",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "HIGH_PERF",
+            availability: "EXTERNAL_WEIGHT_REQUIRED"
+        ]
+        manifestEntries << [
+            modelId: "pyfeat_student_au",
+            assetPath: "models/pyfeat_student_au.onnx",
+            sourceRepo: "cosanlab/py-feat",
+            version: "2.1.x-mobilenet-pfld",
+            sha256: "",
+            bytes: 0L,
+            inputTensorShape: "1x3x112x112 float32 RGB",
+            licenseId: "CC-BY-NC-4.0",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "STANDARD",
+            availability: "EXTERNAL_WEIGHT_REQUIRED"
+        ]
+        manifestEntries << [
+            modelId: "megc2026_tcn",
+            assetPath: "models/megc2026_tcn.onnx",
+            sourceRepo: "MEGC-2026 / CAS(ME)3-SAMM-LOSO",
+            version: "1d-tcn-64f",
+            sha256: "",
+            bytes: 0L,
+            inputTensorShape: "1x64x12 float32 AU+velocity trajectory",
+            licenseId: "Research-Only-Dataset-Gated",
+            nonCommercialResearchOnly: true,
+            minDeviceTier: "HIGH_FPS_60",
+            availability: "EXTERNAL_WEIGHT_REQUIRED"
+        ]
+
+        new File(modelsOut, "model_manifest.json").setText(JsonOutput.prettyPrint(JsonOutput.toJson([schemaVersion: 1, models: manifestEntries])), "UTF-8")
+    }
+}
+tasks.configureEach {
+    if (name == "preBuild" || (name.startsWith("merge") && name.endsWith("Assets")) || name.contains("Lint")) {
+        dependsOn(prepareVisualModels)
+    }
+}

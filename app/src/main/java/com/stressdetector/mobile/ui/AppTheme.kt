@@ -5,6 +5,8 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -16,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -250,3 +253,51 @@ fun StressDetectorTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Co
 }
 
 fun readableContentWidth(maxWidth: Dp): Dp = maxWidth.coerceAtMost(AppSpacing.ReadableContent)
+
+internal object ClinicalSwitchPalette {
+    val DarkCheckedThumb = Color(0xFF062620)
+    val DarkCheckedTrack = AppPalette.Primary
+    val DarkUncheckedThumb = Color(0xFFD5E1EA)
+    val DarkUncheckedTrack = Color(0xFF1D2C3A)
+    val DarkUncheckedBorder = Color(0xFF7B93A6)
+    val LightCheckedThumb = Color(0xFFFFFFFF)
+    val LightCheckedTrack = Color(0xFF087F70)
+    val LightUncheckedThumb = Color(0xFF3E525E)
+    val LightUncheckedTrack = Color(0xFFE2E9EE)
+    val LightUncheckedBorder = Color(0xFF5C707D)
+}
+
+@Composable
+@Suppress("MagicNumber")
+fun clinicalSwitchColors(): SwitchColors {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return if (isDark) {
+        SwitchDefaults.colors(
+            checkedThumbColor = ClinicalSwitchPalette.DarkCheckedThumb,
+            checkedTrackColor = ClinicalSwitchPalette.DarkCheckedTrack,
+            checkedBorderColor = ClinicalSwitchPalette.DarkCheckedTrack,
+            uncheckedThumbColor = ClinicalSwitchPalette.DarkUncheckedThumb,
+            uncheckedTrackColor = ClinicalSwitchPalette.DarkUncheckedTrack,
+            uncheckedBorderColor = ClinicalSwitchPalette.DarkUncheckedBorder,
+            disabledCheckedThumbColor = ClinicalSwitchPalette.DarkCheckedThumb.copy(alpha = 0.6f),
+            disabledCheckedTrackColor = ClinicalSwitchPalette.DarkCheckedTrack.copy(alpha = 0.42f),
+            disabledUncheckedThumbColor = ClinicalSwitchPalette.DarkUncheckedThumb.copy(alpha = 0.45f),
+            disabledUncheckedTrackColor = ClinicalSwitchPalette.DarkUncheckedTrack.copy(alpha = 0.45f),
+            disabledUncheckedBorderColor = ClinicalSwitchPalette.DarkUncheckedBorder.copy(alpha = 0.45f)
+        )
+    } else {
+        SwitchDefaults.colors(
+            checkedThumbColor = ClinicalSwitchPalette.LightCheckedThumb,
+            checkedTrackColor = ClinicalSwitchPalette.LightCheckedTrack,
+            checkedBorderColor = ClinicalSwitchPalette.LightCheckedTrack,
+            uncheckedThumbColor = ClinicalSwitchPalette.LightUncheckedThumb,
+            uncheckedTrackColor = ClinicalSwitchPalette.LightUncheckedTrack,
+            uncheckedBorderColor = ClinicalSwitchPalette.LightUncheckedBorder,
+            disabledCheckedThumbColor = ClinicalSwitchPalette.LightCheckedThumb.copy(alpha = 0.7f),
+            disabledCheckedTrackColor = ClinicalSwitchPalette.LightCheckedTrack.copy(alpha = 0.42f),
+            disabledUncheckedThumbColor = ClinicalSwitchPalette.LightUncheckedThumb.copy(alpha = 0.45f),
+            disabledUncheckedTrackColor = ClinicalSwitchPalette.LightUncheckedTrack.copy(alpha = 0.45f),
+            disabledUncheckedBorderColor = ClinicalSwitchPalette.LightUncheckedBorder.copy(alpha = 0.45f)
+        )
+    }
+}

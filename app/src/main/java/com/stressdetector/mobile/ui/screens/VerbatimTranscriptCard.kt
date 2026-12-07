@@ -99,6 +99,21 @@ internal fun VerbatimTranscriptCard(
         modifier = modifier.fillMaxWidth().padding(vertical = AppSpacing.Compact),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
     ) {
+        com.stressdetector.mobile.domain.engine.VerbatimCueAnalyzer
+            .formatPauseMarker(analysis.precedingPauseMs, analysis.isSpeakerTurnLatency)
+            ?.let { pauseTag ->
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = clinical.surfaceSubtle
+                ) {
+                    Text(
+                        pauseTag.removeSuffix("]") + " sebelum ujaran]",
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = clinical.marker,
+                        modifier = Modifier.padding(horizontal = AppSpacing.Compact, vertical = AppSpacing.Micro)
+                    )
+                }
+            }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically

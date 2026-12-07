@@ -7,8 +7,18 @@ import com.stressdetector.mobile.signal.PpiIntervalSample
 import com.stressdetector.mobile.signal.PrvWindowKind
 import com.stressdetector.mobile.signal.SpectralPrvResult
 import com.stressdetector.mobile.signal.SpectralStatus
+import com.stressdetector.mobile.visual.domain.VisualDecision
+import com.stressdetector.mobile.visual.domain.VisualEventKind
+import com.stressdetector.mobile.visual.domain.VisualEvidence
+import com.stressdetector.mobile.visual.domain.VisualFeature
+import com.stressdetector.mobile.visual.domain.VisualQuality
+import com.stressdetector.mobile.visual.domain.VisualRecord
+import com.stressdetector.mobile.visual.domain.VisualReview
+import com.stressdetector.mobile.visual.domain.VisualRole
+import com.stressdetector.mobile.visual.domain.VisualTemporalClass
 import com.stressdetector.shared.PpgType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -76,7 +86,28 @@ class VerbatimPdfReportExporterTest {
             prvAnalyses = listOf(greenReport, irReport)
         )
 
-        val model = VerbatimPdfReportExporter.buildReportModel(detail)
+        val visualRecord = VisualRecord(
+            id = "vis-1",
+            evidence = VisualEvidence(
+                kind = VisualEventKind.CANDIDATE_CLOSED,
+                elapsedMs = 45_000L,
+                endMs = 45_320L,
+                role = VisualRole.CLIENT,
+                generation = 1L,
+                targetEpoch = 1L,
+                quality = VisualQuality.VALID,
+                feature = VisualFeature.GAZE_HORIZONTAL,
+                apexMs = 45_120L,
+                observed = 0.55,
+                robustZ = 4.4,
+                durationMs = 320L,
+                temporalClass = VisualTemporalClass.BRIEF_FACIAL_SHIFT,
+                confidence = 0.78
+            ),
+            review = VisualReview(VisualDecision.CONFIRMED, "Private clinician note never exported", 1_760_000_250_000L)
+        )
+
+        val model = VerbatimPdfReportExporter.buildReportModel(detail, visualRecords = listOf(visualRecord))
         assertEquals(2, model.channelSections.size)
         assertTrue(model.channelSections[0].channelLabel.contains("PPG Green"))
         assertTrue(model.channelSections[1].channelLabel.contains("PPG IR"))
@@ -84,5 +115,8 @@ class VerbatimPdfReportExporterTest {
         assertTrue(model.channelSections[1].spectralNote.contains("Welch 4 Hz tersedia"))
         assertTrue(model.deferredMetricsNote.contains("PNS/SNS"))
         assertTrue(model.disclaimerLines.any { it.contains("ECG") })
+        assertTrue(model.visualSummaryLines.any { it.contains("Arah pandang horizontal") && it.contains("kepercayaan 78%") })
+        assertTrue(model.visualSummaryLines.any { it.contains("bukan FACS AU tervalidasi") })
+        assertFalse(model.visualSummaryLines.any { it.contains("Private clinician note") })
     }
 }

@@ -213,7 +213,8 @@ private fun ReminderToggle(title: String, subtitle: String, checked: Boolean, en
         Switch(
             checked = checked,
             enabled = enabled,
-            onCheckedChange = null
+            onCheckedChange = null,
+            colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
         )
     }
 }

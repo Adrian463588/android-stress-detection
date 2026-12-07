@@ -1,0 +1,20 @@
+[
+  {
+    "path": "app/build/outputs/apk/production/debug/app-production-debug.apk",
+    "bytes": 350691184,
+    "sha256": "045d36cb3dd49d37d8f627e0357a322ffff681e0731890f4440ee2ffb2ffceb6",
+    "signerSha256": "fc6cc5cec1eb93984bc0cb0842b6d2f9c4bb6549f97617d42f457dc8983b55b4"
+  },
+  {
+    "path": "wear/build/outputs/apk/production/debug/wear-production-debug.apk",
+    "bytes": 17605270,
+    "sha256": "8d5bbaa46907a318bb6e98a250ef5c43b1d6c05b424be55122bf66238ab284ac",
+    "signerSha256": "fc6cc5cec1eb93984bc0cb0842b6d2f9c4bb6549f97617d42f457dc8983b55b4"
+  },
+  {
+    "path": "app/build/outputs/apk/androidTest/production/debug/app-production-debug-androidTest.apk",
+    "bytes": 2649655,
+    "sha256": "d0271555bae3a58d68468b8b1bc0bc8a9c8860a17cf94202d8d0fe3597771976",
+    "signerSha256": "fc6cc5cec1eb93984bc0cb0842b6d2f9c4bb6549f97617d42f457dc8983b55b4"
+  }
+]

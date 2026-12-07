@@ -143,12 +143,40 @@ class UnifiedSessionService : LifecycleService() {
                 sessionProtocol = intent.getStringExtra(EXTRA_SESSION_PROTOCOL).orEmpty().ifBlank { "COUNSELING" }
             )
             isServiceStarted = true
+            configureVisualIfAllowed(intent, sessionId)
         } catch (e: Exception) {
             unifiedSessionEngine.reportOperationError(e.message ?: "Sesi tidak dapat dimulai.")
             isServiceStarted = false
             stopForeground(STOP_FOREGROUND_REMOVE)
             cancelSessionNotification()
             stopSelf()
+        }
+    }
+
+    private suspend fun configureVisualIfAllowed(intent: Intent, sessionId: String) {
+        if (!com.stressdetector.mobile.BuildConfig.VERBATIM_VISUAL_AVAILABLE ||
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        val role = com.stressdetector.mobile.visual.domain.VisualRole.entries
+            .firstOrNull { it.name == intent.getStringExtra(EXTRA_VISUAL_ROLE) } ?: return
+        val face = intent.getBooleanExtra(EXTRA_VISUAL_FACE, false)
+        val body = intent.getBooleanExtra(EXTRA_VISUAL_BODY, false)
+        val lens = com.stressdetector.mobile.visual.domain.VisualLens.entries
+            .firstOrNull { it.name == intent.getStringExtra(EXTRA_VISUAL_LENS) }
+            ?: com.stressdetector.mobile.visual.domain.VisualLens.FRONT
+        if (face || body) {
+            try {
+                unifiedSessionEngine.configureVisual(
+                    sessionId,
+                    com.stressdetector.mobile.visual.domain.VisualConfig(role, face, body, lens)
+                )
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                // Optional visual setup must not affect an already-started recording.
+            }
         }
     }
 
@@ -299,6 +327,10 @@ class UnifiedSessionService : LifecycleService() {
         const val EXTRA_MONITORING_ENABLED = "EXTRA_MONITORING_ENABLED"
         const val EXTRA_WATCH_WEARER_ROLE = "EXTRA_WATCH_WEARER_ROLE"
         const val EXTRA_SESSION_PROTOCOL = "EXTRA_SESSION_PROTOCOL"
+        internal const val EXTRA_VISUAL_ROLE = "EXTRA_VISUAL_ROLE"
+        internal const val EXTRA_VISUAL_FACE = "EXTRA_VISUAL_FACE"
+        internal const val EXTRA_VISUAL_BODY = "EXTRA_VISUAL_BODY"
+        internal const val EXTRA_VISUAL_LENS = "EXTRA_VISUAL_LENS"
         private const val MAX_PROCESSED_COMMANDS = 64
 
         fun putConsentToken(intent: Intent, prefix: String, token: ConsentToken) {

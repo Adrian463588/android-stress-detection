@@ -1,0 +1,5 @@
+*.log
+*.txt
+*.apk
+*.csv.tmp
+runtime-*.json

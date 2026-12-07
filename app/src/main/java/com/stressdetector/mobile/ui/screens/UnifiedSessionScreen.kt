@@ -116,6 +116,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.stressdetector.mobile.BuildConfig
 import com.stressdetector.mobile.data.db.DivergenceEventEntity
 import com.stressdetector.mobile.domain.PredictionAvailability
 import com.stressdetector.mobile.domain.engine.AcousticAnalysisSnapshot
@@ -132,6 +133,7 @@ import com.stressdetector.mobile.ui.AppSpacing
 import com.stressdetector.mobile.ui.LocalAppMotion
 import com.stressdetector.mobile.ui.PremiumCard
 import com.stressdetector.mobile.ui.clinicalColors
+import com.stressdetector.mobile.ui.clinicalSwitchColors
 import com.stressdetector.mobile.ui.viewmodels.SessionCommandState
 import com.stressdetector.mobile.ui.viewmodels.UnifiedSessionEffect
 import com.stressdetector.mobile.ui.viewmodels.UnifiedSessionUiState
@@ -144,6 +146,18 @@ import com.stressdetector.mobile.ui.viewmodels.drawerStorageLabel
 import com.stressdetector.mobile.ui.viewmodels.needsVerbatimStorageRecovery
 import com.stressdetector.mobile.ui.viewmodels.verbatimRecoveryMessage
 import com.stressdetector.mobile.ui.viewmodels.verbatimStatusLabel
+import com.stressdetector.mobile.visual.domain.VisualLens
+import com.stressdetector.mobile.visual.domain.VisualPipelineState
+import com.stressdetector.mobile.visual.domain.VisualQuality
+import com.stressdetector.mobile.visual.domain.VisualRoiLock
+import com.stressdetector.mobile.visual.processing.VisualLiveTelemetry
+import com.stressdetector.mobile.visual.ui.VisualDraft
+import com.stressdetector.mobile.visual.ui.VisualLivePanel
+import com.stressdetector.mobile.visual.ui.VisualReviewPanel
+import com.stressdetector.mobile.visual.ui.VisualSetupSection
+import com.stressdetector.mobile.visual.ui.VisualThermalEffect
+import com.stressdetector.mobile.visual.ui.rememberVisualCameraPermission
+import com.stressdetector.mobile.visual.ui.rememberVisualPreview
 import com.stressdetector.shared.PpgType
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -189,6 +203,44 @@ fun UnifiedSessionScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycleCompat()
+    val visualEngine = viewModel.visualObservation
+    val visualSelection = visualEngine?.selection?.collectAsStateWithLifecycleCompat()?.value
+        ?.takeIf { it.sessionId == uiState.selectedSessionId }
+    val visualCaptureQuality = visualEngine?.quality?.collectAsStateWithLifecycleCompat()?.value
+        ?: VisualQuality.PREPARING
+    val visualTelemetry = visualEngine?.telemetry?.collectAsStateWithLifecycleCompat()?.value
+        ?: VisualLiveTelemetry(quality = visualCaptureQuality)
+    val visualOverlay = visualEngine?.overlay?.collectAsStateWithLifecycleCompat()?.value
+    val visualStorageFailed = visualEngine?.storageFailed?.collectAsStateWithLifecycleCompat()?.value == true
+    val visualDraft = rememberSaveable(saver = VisualDraft.Saver) { VisualDraft() }
+    val cameraPermission = rememberVisualCameraPermission()
+    val cameraAllowed = cameraPermission.allowed
+    val visualSetup = BuildConfig.VERBATIM_VISUAL_AVAILABLE &&
+        uiState.selectedSessionId == null &&
+        !VerbatimWorkspace(uiState).capturing
+    val showSetupPreview = visualSetup && visualDraft.enabled && visualDraft.consent && cameraAllowed
+    val (setupPreview, setupCameraQuality) = rememberVisualPreview(
+        enabled = showSetupPreview,
+        lens = visualDraft.lens
+    )
+    val (livePreview, _) = rememberVisualPreview(
+        enabled = visualSelection != null && !visualSelection.paused && cameraAllowed,
+        lens = visualSelection?.config?.lens ?: VisualLens.FRONT,
+        selection = visualSelection,
+        engine = visualEngine
+    )
+    LaunchedEffect(uiState.selectedSessionId) {
+        if (uiState.selectedSessionId != null) visualDraft.reset()
+    }
+    LaunchedEffect(visualSelection?.sessionId, cameraAllowed) {
+        if (!cameraAllowed) visualSelection?.let { viewModel.revokeVisual(it.sessionId) }
+    }
+    VisualThermalEffect(
+        sessionId = visualSelection?.sessionId,
+        onThermalStatus = { statusCode ->
+            visualSelection?.let { viewModel.updateVisualThermalStatus(it.sessionId, statusCode) }
+        }
+    )
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val drawerScope = rememberCoroutineScope()
     var pendingAudioUri by rememberSaveable { mutableStateOf<String?>(null) }
@@ -334,7 +386,7 @@ fun UnifiedSessionScreen(
             microphonePermanentlyDenied = false
             if (consentConfirmedForPendingStart) {
                 consentConfirmedForPendingStart = false
-                viewModel.startSession(sessionName, monitoringEnabled)
+                viewModel.startSession(sessionName, monitoringEnabled, visualDraft.config(cameraAllowed))
             }
         } else {
             permissionPrefs.edit().putBoolean(KEY_MIC_REQUESTED_ONCE, true).apply()
@@ -376,7 +428,7 @@ fun UnifiedSessionScreen(
         when (status) {
             MicrophonePermissionStatus.GRANTED -> {
                 consentConfirmedForPendingStart = false
-                viewModel.startSession(sessionName, monitoringEnabled)
+                viewModel.startSession(sessionName, monitoringEnabled, visualDraft.config(cameraAllowed))
             }
             MicrophonePermissionStatus.PERMANENTLY_DENIED -> {
                 consentConfirmedForPendingStart = false
@@ -449,6 +501,7 @@ fun UnifiedSessionScreen(
                             checked = monitoringEnabled && pendingAudioUri == null,
                             onCheckedChange = { monitoringEnabled = it },
                             enabled = pendingAudioUri == null,
+                            colors = clinicalSwitchColors(),
                             modifier = Modifier.semantics { contentDescription = "Aktifkan analisis PPG Galaxy Watch untuk rekaman baru" }
                         )
                     }
@@ -633,7 +686,100 @@ fun UnifiedSessionScreen(
                 },
                 onSetSessionProtocol = viewModel::setSessionProtocol,
                 onOpenLivePrv = { showLivePrvSheet = true },
-                onReconnectWatch = viewModel::reconnectWatch
+                onReconnectWatch = viewModel::reconnectWatch,
+                visualSetup = if (visualSetup) {
+                    {
+                        VisualSetupSection(
+                            draft = visualDraft,
+                            allowed = cameraAllowed,
+                            requestPermission = cameraPermission.requestPermission,
+                            preview = setupPreview,
+                            quality = setupCameraQuality,
+                            permanentlyDenied = cameraPermission.permanentlyDenied,
+                            onOpenSettings = cameraPermission.openSettings
+                        )
+                    }
+                } else {
+                    null
+                },
+                visualLive = when {
+                    visualSelection != null -> {
+                        @Composable {
+                            val selected = visualSelection
+                            val effectiveQuality = when {
+                                selected.thermalPaused -> VisualQuality.THERMAL
+                                selected.userPaused -> VisualQuality.PAUSED
+                                else -> visualCaptureQuality
+                            }
+                            val effectivePipeline = when {
+                                selected.thermalPaused -> VisualPipelineState.THERMAL_PAUSED
+                                selected.userPaused -> VisualPipelineState.PAUSED
+                                else -> visualTelemetry.pipelineState
+                            }
+                            VisualLivePanel(
+                                selection = selected,
+                                quality = effectiveQuality,
+                                preview = livePreview,
+                                storageFailed = visualStorageFailed,
+                                onPause = { viewModel.pauseVisual(selected.sessionId, !selected.cameraPaused) },
+                                onStop = { viewModel.revokeVisual(selected.sessionId) },
+                                telemetry = visualTelemetry.copy(
+                                    quality = effectiveQuality,
+                                    pipelineState = effectivePipeline,
+                                    thermalTier = selected.thermalTier
+                                ),
+                                overlay = visualOverlay,
+                                onSwitchLens = {
+                                    val nextLens = if (selected.config.lens == VisualLens.FRONT) {
+                                        VisualLens.BACK
+                                    } else {
+                                        VisualLens.FRONT
+                                    }
+                                    viewModel.switchVisualLens(selected.sessionId, nextLens)
+                                },
+                                onRecalibrate = { viewModel.recalibrateVisualBaseline(selected.sessionId) },
+                                onTapLockRoi = { point ->
+                                    viewModel.setVisualRoiLock(
+                                        selected.sessionId,
+                                        VisualRoiLock(point.x, point.y)
+                                    )
+                                },
+                                onClearRoiLock = { viewModel.setVisualRoiLock(selected.sessionId, null) },
+                                onResumeThermalOverride = {
+                                    viewModel.resumeVisualFromThermalPause(selected.sessionId)
+                                },
+                                onSelectEngineProfile = { profile ->
+                                    viewModel.setVisualEngineProfile(selected.sessionId, profile)
+                                }
+                            )
+                        }
+                    }
+                    BuildConfig.VERBATIM_VISUAL_AVAILABLE && VerbatimWorkspace(uiState).capturing -> {
+                        val activeSessionId = uiState.selectedSessionId
+                        activeSessionId?.let { sessionId ->
+                            @Composable {
+                                com.stressdetector.mobile.visual.ui.VisualLiveEnableCard(
+                                    sessionId = sessionId,
+                                    allowed = cameraAllowed,
+                                    requestPermission = cameraPermission.requestPermission,
+                                    onEnable = { config -> viewModel.enableVisual(sessionId, config) },
+                                    permanentlyDenied = cameraPermission.permanentlyDenied,
+                                    onOpenSettings = cameraPermission.openSettings
+                                )
+                            }
+                        }
+                    }
+                    else -> null
+                },
+                visualReview = uiState.selectedSession?.let { detail ->
+                    @Composable {
+                        VisualReviewPanel(
+                            detail,
+                            canPlay = VerbatimWorkspace(uiState).canReviewAudio,
+                            onPlay = viewModel::playFromMarker
+                        )
+                    }
+                }
             )
         }
 
@@ -1131,7 +1277,10 @@ internal fun SessionContent(
     onExportPrvWindowsCsv: (() -> Unit)? = null,
     onSetSessionProtocol: (String) -> Unit = {},
     onOpenLivePrv: () -> Unit = {},
-    onReconnectWatch: (() -> Unit)? = null
+    onReconnectWatch: (() -> Unit)? = null,
+    visualSetup: (@Composable () -> Unit)? = null,
+    visualLive: (@Composable () -> Unit)? = null,
+    visualReview: (@Composable () -> Unit)? = null
 ) {
     val workspace = remember(uiState) { VerbatimWorkspace(uiState) }
     val counts = remember(uiState) { VerbatimMarkerCounts(uiState) }
@@ -1243,6 +1392,7 @@ internal fun SessionContent(
                         onOpenPrvAnalysis = onOpenLivePrv
                     )
                 }
+                visualLive?.let { panelContent -> item("live-visual") { panelContent() } }
                 if (uiState.divergenceEvents.isNotEmpty()) {
                     item("live-latest-marker") {
                         VerbatimLatestMarkerBanner(
@@ -1359,6 +1509,9 @@ internal fun SessionContent(
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
             } else if (workspace.capturing || uiState.selectedSessionId != null) {
+                if (!workspace.capturing) {
+                    visualReview?.let { panelContent -> item("review-visual") { panelContent() } }
+                }
                 item("tabs") {
                     val showPrvTab = !workspace.capturing && uiState.selectedSession != null
                     val selectedIdx = when {
@@ -1606,7 +1759,8 @@ internal fun SessionContent(
                         onRequestMicrophonePermission = onRequestMicrophonePermission,
                         onImportPackage = onImportPackage,
                         sessionProtocol = uiState.selectedProtocol,
-                        onSetSessionProtocol = onSetSessionProtocol
+                        onSetSessionProtocol = onSetSessionProtocol,
+                        visualSetup = visualSetup
                     )
                 }
             }

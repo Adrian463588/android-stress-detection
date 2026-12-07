@@ -23,11 +23,12 @@ internal data class ArchiveManifest(
 /** The archive payload is plaintext only while passing through the caller's authenticated cipher. */
 internal object PortableArchiveFormat {
     const val MANIFEST = "manifest.json"
-    const val FORMAT_VERSION = 1
+    const val FORMAT_VERSION = 2
+    internal const val LEGACY_DATABASE_VERSION = 26
     private const val MAX_PATH_LENGTH = 1024
     private const val MAX_SEGMENT_LENGTH = 255
     private const val FIRST_PRINTABLE_CODE_POINT = 32
-    val TABLES = listOf(
+    private val legacyTables = listOf(
         "stress_sessions",
         "stress_session_reports",
         "stress_window_evaluations",
@@ -44,6 +45,7 @@ internal object PortableArchiveFormat {
         "skin_temperature_samples",
         "prv_analyses"
     )
+    val TABLES = legacyTables + listOf("visual_evidence", "visual_reviews")
     private val gson = Gson()
     private val sha256 = Regex("[0-9a-f]{64}")
 
@@ -158,10 +160,15 @@ internal object PortableArchiveFormat {
             "Invalid archive manifest fields"
         }
         val manifest = gson.fromJson(root, ArchiveManifest::class.java)
-        require(manifest.formatVersion == FORMAT_VERSION && manifest.databaseVersion > 0) {
+        val expectedTables = when (manifest.formatVersion) {
+            1 -> legacyTables
+            FORMAT_VERSION -> TABLES
+            else -> error("Unsupported archive version")
+        }
+        require(manifest.databaseVersion > 0) {
             "Unsupported archive version"
         }
-        require(manifest.tables.keys == TABLES.toSet() && manifest.tables.values.all { it.isNotEmpty() }) {
+        require(manifest.tables.keys == expectedTables.toSet() && manifest.tables.values.all { it.isNotEmpty() }) {
             "Archive schema scope mismatch"
         }
         require(manifest.entries.distinctBy(ArchiveEntry::name).size == manifest.entries.size) {
@@ -180,7 +187,9 @@ internal object PortableArchiveFormat {
                 require(entry.rows == null) { "Unexpected row count" }
             }
         }
-        require(TABLES.all { table -> manifest.entries.any { it.name == tableEntry(table) } }) {
+        require(manifest.entries.filter { it.name.startsWith("rows/") }.map { it.name }.toSet() ==
+            expectedTables.map(::tableEntry).toSet()
+        ) {
             "Missing archive table"
         }
         return manifest

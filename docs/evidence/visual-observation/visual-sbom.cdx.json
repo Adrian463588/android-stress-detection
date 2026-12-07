@@ -1,0 +1,272 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.6",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "Verbatim+ Visual Observation",
+      "version": "standard-movement-v1"
+    },
+    "properties": [
+      {
+        "name": "scope",
+        "value": "Visual dependencies added in this sprint, selected transitive AARs, and models"
+      }
+    ]
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "camera-camera2",
+      "version": "1.4.1",
+      "group": "androidx.camera",
+      "purl": "pkg:maven/androidx.camera/camera-camera2@1.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "173253ed32c2f60e77081aab72e61dbcc4e767c9fe56cbb9b88f762b7725e99b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "camera-core",
+      "version": "1.4.1",
+      "group": "androidx.camera",
+      "purl": "pkg:maven/androidx.camera/camera-core@1.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6c77068806cf259bbaa7ed955935bf2cd16dc103feb32f7ae3d55823fc9fcfc7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "camera-lifecycle",
+      "version": "1.4.1",
+      "group": "androidx.camera",
+      "purl": "pkg:maven/androidx.camera/camera-lifecycle@1.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8324adb2c047905fffbd10a5bd978818157943619b91fcf410de94bd97b619a9"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "camera-video",
+      "version": "1.4.1",
+      "group": "androidx.camera",
+      "purl": "pkg:maven/androidx.camera/camera-video@1.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b1b33b94a9708848df1a2b941f7ad3d8e982b692634a779fc3722ac7236010e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "camera-view",
+      "version": "1.4.1",
+      "group": "androidx.camera",
+      "purl": "pkg:maven/androidx.camera/camera-view@1.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e4a1a2d1c11227ebbf58c472a7b8600216003dc155fd0a763f366bb14c698d7e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tasks-core",
+      "version": "0.10.26.1",
+      "group": "com.google.mediapipe",
+      "purl": "pkg:maven/com.google.mediapipe/tasks-core@0.10.26.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f4bcadaab6ae07e2ac2b4710da9f0b193603990f06832a8aefd81215b791981b"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tasks-vision",
+      "version": "0.10.26.1",
+      "group": "com.google.mediapipe",
+      "purl": "pkg:maven/com.google.mediapipe/tasks-vision@0.10.26.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "1763c11d5b4c490090f1e6345cb4eb87812b4edc3c11b42594a216e4b63c694b"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "face_landmarker",
+      "version": "float16/1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task"
+        }
+      ]
+    },
+    {
+      "type": "machine-learning-model",
+      "name": "pose_landmarker_lite",
+      "version": "float16/1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "mediapipe-tasks-core-offline",
+      "version": "0.10.26.1+local",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "dc51b65be884d8f16b80904d42ab186a84c708b3b84bc8c68e50b7cc4c80a487"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "protobuf-javalite",
+      "version": "4.26.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ae83d2b063988c4565462845269472ddc817117506b6e467a2c3222c96636829"
+        }
+      ],
+      "group": "com.google.protobuf",
+      "purl": "pkg:maven/com.google.protobuf/protobuf-javalite@4.26.1"
+    },
+    {
+      "type": "library",
+      "name": "flogger",
+      "version": "0.6",
+      "group": "com.google.flogger",
+      "purl": "pkg:maven/com.google.flogger/flogger@0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3145669db60c7b1d63b4e1f7137ea1a5de6ea91c516a68e8cfdd25794d81b7c4"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "flogger-system-backend",
+      "version": "0.6",
+      "group": "com.google.flogger",
+      "purl": "pkg:maven/com.google.flogger/flogger-system-backend@0.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "af7f9f049c79f67941e1e47637b20634594788398aa0aabcddbc7af0af3df5b1"
+        }
+      ]
+    }
+  ]
+}

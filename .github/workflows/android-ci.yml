@@ -2,7 +2,6 @@ name: Android CI
 
 on:
   push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,20 +17,17 @@ jobs:
   verify:
     name: Test & Lint
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
           cache: gradle
-
-      - name: Run unit tests and lint
+      - name: Test and lint
         run: |
-          python3 -c "import yaml" 2>/dev/null || pip3 install --break-system-packages -q pyyaml
+          python3 -c "import yaml, onnx, onnxruntime" 2>/dev/null || pip3 install --break-system-packages -q pyyaml onnx onnxruntime
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           chmod +x gradlew
-          ./gradlew :shared:test :app:testProductionDebugUnitTest :app:lintProductionDebug -PpythonExecutable=python3 --no-daemon --stacktrace
+          ./gradlew :shared:test :app:testProductionDebugUnitTest :app:lintProductionDebug -PpythonExecutable=python3 --no-daemon

@@ -434,7 +434,8 @@ internal fun QuickJournalBottomSheet(
                 )
                 Switch(
                     checked = allowAiContext,
-                    onCheckedChange = { allowAiContext = it }
+                    onCheckedChange = { allowAiContext = it },
+                    colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
                 )
             }
             Button(

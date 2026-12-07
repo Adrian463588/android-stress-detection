@@ -727,6 +727,17 @@ object AppLocator {
             ).also { liveBiosignalEngineInstance = it }
         }
 
+    @Volatile private var visualRepositoryInstance: com.stressdetector.mobile.visual.data.VisualObservationRepository? = null
+
+    fun visualObservationRepository(context: Context): com.stressdetector.mobile.visual.data.VisualObservationRepository =
+        visualRepositoryInstance ?: synchronized(this) {
+            visualRepositoryInstance ?: com.stressdetector.mobile.visual.data.VisualObservationRepository(
+                database(context),
+                encryptedStorage(context),
+                com.stressdetector.mobile.security.PrivacyIdentity.LOCAL_PROFILE_ID
+            ).also { visualRepositoryInstance = it }
+        }
+
     @Volatile private var unifiedSessionEngineInstance: com.stressdetector.mobile.domain.engine.UnifiedSessionEngine? = null
     fun unifiedSessionEngine(context: Context): com.stressdetector.mobile.domain.engine.UnifiedSessionEngine =
         unifiedSessionEngineInstance ?: synchronized(this) {
@@ -744,7 +755,10 @@ object AppLocator {
                 ),
                 annotationRepository(context),
                 ppgRepository = ppgRepository,
-                verbatimPpgArchive = verbatimPpgArchive(context)
+                verbatimPpgArchive = verbatimPpgArchive(context),
+                visualObservation = com.stressdetector.mobile.visual.processing.VisualObservationEngine(
+                    visualObservationRepository(context)
+                )
             ).also { unifiedSessionEngineInstance = it }
         }
 }

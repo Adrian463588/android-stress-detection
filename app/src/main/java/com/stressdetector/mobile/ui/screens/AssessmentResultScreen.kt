@@ -601,7 +601,11 @@ private fun ExaminerReviewBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Izinkan untuk konteks AI Counselor", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = aiAllowed, onCheckedChange = { aiAllowed = it })
+                Switch(
+                    checked = aiAllowed,
+                    onCheckedChange = { aiAllowed = it },
+                    colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -609,7 +613,11 @@ private fun ExaminerReviewBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Izinkan ekspor penelitian teranonim", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                Switch(checked = researchAllowed, onCheckedChange = { researchAllowed = it })
+                Switch(
+                    checked = researchAllowed,
+                    onCheckedChange = { researchAllowed = it },
+                    colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
+                )
             }
 
             Row(

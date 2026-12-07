@@ -100,6 +100,76 @@ class PortableUserDataArchiveInstrumentedTest {
     }
 
     @Test
+    fun visualEvidenceAndReviewReencryptOnRestore() = runBlocking(Dispatchers.IO) {
+        populateSource()
+        val user = PrivacyIdentity.LOCAL_PROFILE_ID
+        val sourceVisual = com.stressdetector.mobile.visual.data.VisualObservationRepository(source, sourceStorage, user)
+        val event = com.stressdetector.mobile.visual.domain.VisualEvidence(
+            com.stressdetector.mobile.visual.domain.VisualEventKind.CANDIDATE_CLOSED, 200, 500,
+            com.stressdetector.mobile.visual.domain.VisualRole.CLIENT, 1, 1,
+            com.stressdetector.mobile.visual.domain.VisualQuality.VALID,
+            feature = com.stressdetector.mobile.visual.domain.VisualFeature.BROW_MOVEMENT,
+            apexMs = 300
+        )
+        val session = "verbatim-fixture"
+        val evidenceId = "visual-fixture"
+        val decision = com.stressdetector.mobile.visual.domain.VisualDecision.CONFIRMED
+        sourceVisual.save(session, evidenceId, event)
+        sourceVisual.save(session, evidenceId, event.copy(endMs = 800))
+        sourceVisual.review(session, evidenceId, decision, "Test fixture")
+        val archive = ByteArrayOutputStream()
+        PortableUserDataArchive(sourceContext, source, sourceStorage).writeTo(archive)
+        sourceKeys.deleteKeys(user)
+        val receipt = PortableUserDataArchive(targetContext, target, targetStorage).restoreFrom(archive.toByteArray().inputStream())
+        assertEquals(1L, receipt.rowsByTable["visual_evidence"])
+        assertEquals(1L, receipt.rowsByTable["visual_reviews"])
+        val targetVisual = com.stressdetector.mobile.visual.data.VisualObservationRepository(target, targetStorage, user)
+        val record = targetVisual.observe(session).first().single()
+        assertEquals(event, record.evidence)
+        assertEquals(decision, record.review?.decision)
+        assertEquals("Test fixture", record.review?.note)
+    }
+
+    @Test
+    fun preVisualPortableManifestRestoresLegacySession() = runBlocking(Dispatchers.IO) {
+        populateSource()
+        val latestZip = ByteArrayOutputStream()
+        PortableUserDataArchive(sourceContext, source, sourceStorage).writeTo(latestZip)
+        val originalEntries = java.util.zip.ZipInputStream(latestZip.toByteArray().inputStream()).use { zip ->
+            buildMap {
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    put(entry.name, zip.readBytes())
+                }
+            }
+        }
+        val manifest = PortableArchiveFormat.parseManifest(originalEntries.getValue(PortableArchiveFormat.MANIFEST).decodeToString())
+        val visualTables = setOf("visual_evidence", "visual_reviews")
+        val visualEntries = visualTables.map(PortableArchiveFormat::tableEntry).toSet()
+        val legacyManifest = manifest.copy(
+            formatVersion = 1,
+            databaseVersion = 26,
+            tables = manifest.tables.filterKeys { it !in visualTables },
+            entries = manifest.entries.filterNot { it.name in visualEntries }
+        )
+        val oldZip = ByteArrayOutputStream()
+        java.util.zip.ZipOutputStream(oldZip).use { zip ->
+            legacyManifest.entries.forEach { entry ->
+                zip.putNextEntry(java.util.zip.ZipEntry(entry.name))
+                zip.write(originalEntries.getValue(entry.name))
+                zip.closeEntry()
+            }
+            zip.putNextEntry(java.util.zip.ZipEntry(PortableArchiveFormat.MANIFEST))
+            zip.write(PortableArchiveFormat.manifestJson(legacyManifest).toByteArray())
+            zip.closeEntry()
+        }
+        val receipt = PortableUserDataArchive(targetContext, target, targetStorage)
+            .restoreFrom(oldZip.toByteArray().inputStream())
+        assertRestoredDomains(receipt)
+        assertTrue(target.visualObservationDao().evidence("verbatim-fixture").first().isEmpty())
+    }
+
+    @Test
     fun selectedSafProviderRestoresAllDomainsWithoutTheOldInstallationKey() = runBlocking(Dispatchers.IO) {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val resolver = context.contentResolver

@@ -91,6 +91,15 @@ class SessionTimeline private constructor(
     }
 
     /** Canonical persisted inference excludes the 30-second lead-in/lead-out. */
+    internal fun captureElapsedMillis(captureNs: Long): Long? = synchronized(lock) {
+        val elapsed = captureNs / 1_000_000L - startedAtMonotonicMillis
+        elapsed.takeIf { time ->
+            time in 0L..currentElapsedMillis() && pauseIntervalList.none { pause ->
+                time >= pause.startElapsedMillis && (pause.endElapsedMillis == null || time < pause.endElapsedMillis)
+            }
+        }
+    }
+
     fun isCanonicalCoreElapsed(elapsedMillis: Long): Boolean = elapsedMillis in CORE_START_MILLIS until CORE_END_MILLIS
 
     private fun markAudioStartedAtLocked(monotonicMillis: Long): Long =

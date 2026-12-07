@@ -108,10 +108,16 @@ class PortableUserDataArchive(
             val manifest = stageAndReadManifest(input, stagePrefix, staged, stagedPaths)
             val sqlite = database.openHelper.writableDatabase
             val schema = rows.readSchema(sqlite)
-            require(manifest.databaseVersion == sqlite.version && manifest.tables == schema) {
+            val legacyVisualMigration = manifest.formatVersion == 1 &&
+                manifest.databaseVersion == PortableArchiveFormat.LEGACY_DATABASE_VERSION &&
+                sqlite.version == PortableArchiveFormat.LEGACY_DATABASE_VERSION + 1
+            val expectedSchema = schema.filterKeys { it in manifest.tables }
+            require(
+                (manifest.databaseVersion == sqlite.version || legacyVisualMigration) && manifest.tables == expectedSchema
+            ) {
                 "Archive database schema does not match this app"
             }
-            val graph = validateStagedRows(schema, staged, manifest)
+            val graph = validateStagedRows(expectedSchema, staged, manifest)
             validateStagedFiles(graph, staged)
             val chartSources = staged.filterKeys { it.startsWith("charts/") }
                 .mapKeys { it.key.removePrefix("charts/").removeSuffix(".json") }.mapValues { it.value.stagePath }
@@ -128,7 +134,7 @@ class PortableUserDataArchive(
                 )
                 preserveStaging = true
                 promoteFiles(stagePrefix, staged)
-                PortableArchiveFormat.TABLES.forEach { table ->
+                PortableArchiveFormat.TABLES.filter { it in expectedSchema }.forEach { table ->
                     rows.restoreTable(
                         sqlite,
                         table,
@@ -248,7 +254,7 @@ class PortableUserDataArchive(
         manifest: ArchiveManifest
     ): PortableArchiveGraph {
         val graph = PortableArchiveGraph(schema)
-        PortableArchiveFormat.TABLES.forEach { table ->
+        PortableArchiveFormat.TABLES.filter { it in schema }.forEach { table ->
             val name = PortableArchiveFormat.tableEntry(table)
             val entry = staged[name] ?: error("Missing scoped table")
             var count = 0L

@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -54,6 +55,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -68,6 +70,7 @@ import com.stressdetector.mobile.domain.engine.VerbatimSessionSummary
 import com.stressdetector.mobile.domain.engine.WatchWearerRole
 import com.stressdetector.mobile.ui.AppSpacing
 import com.stressdetector.mobile.ui.clinicalColors
+import com.stressdetector.mobile.ui.clinicalSwitchColors
 import com.stressdetector.mobile.ui.viewmodels.UnifiedSessionUiState
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -100,7 +103,8 @@ internal fun VerbatimSessionSetupSurface(
     modifier: Modifier = Modifier,
     onImportPackage: (() -> Unit)? = null,
     sessionProtocol: String = "COUNSELING",
-    onSetSessionProtocol: (String) -> Unit = {}
+    onSetSessionProtocol: (String) -> Unit = {},
+    visualSetup: (@Composable () -> Unit)? = null
 ) {
     val clinical = MaterialTheme.clinicalColors
     val canStart = consentChecked && uiState.canStartNewSession && sessionName.isNotBlank()
@@ -169,7 +173,10 @@ internal fun VerbatimSessionSetupSurface(
                             onSetWatchWearerRole(WatchWearerRole.CLIENT)
                         }
                     },
-                    modifier = Modifier.semantics { contentDescription = "Aktifkan pemantauan Galaxy Watch" }
+                    colors = clinicalSwitchColors(),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Aktifkan pemantauan Galaxy Watch" }
                 )
             }
 
@@ -206,13 +213,21 @@ internal fun VerbatimSessionSetupSurface(
                             onCheckedChange = { checked ->
                                 onSetSessionProtocol(if (checked) "RESTING_BASELINE_5MIN" else "COUNSELING")
                             },
-                            modifier = Modifier.semantics {
-                                contentDescription = "Aktifkan protokol baseline istirahat 5 menit"
-                            }
+                            colors = clinicalSwitchColors(),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .semantics {
+                                    contentDescription = "Aktifkan protokol baseline istirahat 5 menit"
+                                }
                         )
                     }
                 }
             }
+        }
+
+        if (visualSetup != null) {
+            Divider(color = clinical.borderSubtle)
+            visualSetup()
         }
 
         Divider(color = clinical.borderSubtle)
@@ -366,29 +381,51 @@ internal fun VerbatimSessionSetupSurface(
 @Composable
 private fun LanguageSegmentedSelector(selectedLanguage: String, onSelect: (String) -> Unit) {
     val clinical = MaterialTheme.clinicalColors
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, clinical.borderSubtle)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            LanguageSegmentOption(
-                label = "Indonesia",
-                selected = selectedLanguage == "id",
-                onClick = { onSelect("id") },
-                modifier = Modifier.weight(1f)
-            )
-            Surface(
-                modifier = Modifier.width(1.dp).height(48.dp),
-                color = clinical.borderSubtle
-            ) {}
-            LanguageSegmentOption(
-                label = "English",
-                selected = selectedLanguage == "en",
-                onClick = { onSelect("en") },
-                modifier = Modifier.weight(1f)
-            )
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val stackVertically = maxWidth < 340.dp || fontScale >= 1.4f
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, clinical.borderSubtle)
+        ) {
+            if (stackVertically) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    LanguageSegmentOption(
+                        label = "Indonesia",
+                        selected = selectedLanguage == "id",
+                        onClick = { onSelect("id") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Divider(color = clinical.borderSubtle)
+                    LanguageSegmentOption(
+                        label = "English",
+                        selected = selectedLanguage == "en",
+                        onClick = { onSelect("en") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            } else {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    LanguageSegmentOption(
+                        label = "Indonesia",
+                        selected = selectedLanguage == "id",
+                        onClick = { onSelect("id") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(
+                        modifier = Modifier.width(1.dp).height(48.dp),
+                        color = clinical.borderSubtle
+                    ) {}
+                    LanguageSegmentOption(
+                        label = "English",
+                        selected = selectedLanguage == "en",
+                        onClick = { onSelect("en") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }
