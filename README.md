@@ -88,9 +88,9 @@ Main menu screenshots come from physical **POCO X7 Pro + Samsung Galaxy Watch5 P
 
 ### 3. Verbatim+ Opt-In Visual & Behavioral Observation
 
-| Opt-In Setup & Lens Toggle | Live Observation (`Detail pengukuran`) | Multi-Lane Timeline & Review |
+| Opt-In Setup & Lens Toggle | Live Observation (Landmarks & Thermal Mode) | Multi-Lane Timeline & Review |
 | :---: | :---: | :---: |
-| <img src="docs/evidence/visual-observation/after-setup-opt-in.png" alt="Verbatim+ Setup — Opt-in preview kamera dan lensa" width="220" /> | <img src="docs/evidence/visual-observation/after-live-visual.png" alt="Verbatim+ Live — Detail pengukuran gerakan wajah dan bahasa tubuh" width="220" /> | <img src="docs/evidence/visual-observation/after-review-visual.png" alt="Verbatim+ Review — Timeline observasi visual multi-jalur" width="220" /> |
+| <img src="docs/evidence/visual-observation/after-setup-opt-in.png" alt="Verbatim+ Setup — Opt-in preview kamera dan lensa" width="220" /> | <img src="docs/evidence/visual-observation/after-live-visual.png" alt="Verbatim+ Live — Landmark wajah, postur bahu, dan mode hemat panas aktif" width="220" /> | <img src="docs/evidence/visual-observation/after-review-visual.png" alt="Verbatim+ Review — Timeline observasi visual multi-jalur" width="220" /> |
 
 ### 4. AI+ Offline Counselor, Psychometric Bank & Profile Vault
 
