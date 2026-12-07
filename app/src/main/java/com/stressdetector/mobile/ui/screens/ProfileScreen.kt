@@ -897,7 +897,11 @@ private fun SettingToggleRow(title: String, subtitle: String, checked: Boolean, 
         supportingContent = { Text(subtitle, style = MaterialTheme.typography.bodySmall) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         trailingContent = {
-            Switch(checked = checked, onCheckedChange = null)
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
+            )
         }
     )
 }

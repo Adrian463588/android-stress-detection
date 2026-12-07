@@ -23,9 +23,10 @@ android {
         applicationId "com.stressdetector"
         minSdk 26
         targetSdk 34
-        versionCode 9
-        versionName "0.1.8-rc1"
+        versionCode 11
+        versionName "0.1.9-rc2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField "boolean", "VERBATIM_VISUAL_AVAILABLE", providers.gradleProperty("verbatimVisualAvailable").orElse("false").get()
         manifestPlaceholders = [appLabel: "Stress Detector"]
         externalNativeBuild {
             cmake {
@@ -98,9 +99,13 @@ android {
     }
 
     sourceSets {
-        main.assets.srcDirs = ["src/main/canonicalAssets", "build/generated/openSmileAssets"]
+        main.assets.srcDirs = ["src/main/canonicalAssets", "build/generated/openSmileAssets", "build/generated/visualAssets"]
+        androidTest.assets.srcDir("build/generated/visualTestAssets")
     }
 }
+
+apply from: "visual-models.gradle"
+apply from: "visual-offline-runtime.gradle"
 
 def sherpaAarName = "sherpa-onnx-static-link-onnxruntime-1.13.4.aar"
 def sherpaAarUrl = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.4/${sherpaAarName}"
@@ -198,6 +203,12 @@ dependencies {
     def composeMaterialIconsVersion = "1.7.8"
     implementation project(":shared")
     implementation project(":inference")
+    implementation libs.camera.camera2
+    implementation libs.camera.lifecycle
+    implementation libs.camera.view
+    implementation(libs.mediapipe.vision) {
+        exclude group: "com.google.mediapipe", module: "tasks-core"
+    }
     implementation "androidx.activity:activity-compose:1.7.2"
     implementation "androidx.compose.material3:material3:${composeMaterial3Version}"
     implementation "androidx.navigation:navigation-compose:2.7.6"
@@ -234,6 +245,7 @@ dependencies {
     implementation files(staticSherpaAar) { builtBy downloadSherpaAar }
     implementation "org.apache.commons:commons-compress:1.28.0"
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.13.1")
+    implementation(libs.litert)
     implementation "com.tom-roush:pdfbox-android:2.0.27.0"
     // Bundled model: scanned clinical PDFs remain readable offline without an external OCR API.
     implementation "com.google.mlkit:text-recognition:16.0.1"

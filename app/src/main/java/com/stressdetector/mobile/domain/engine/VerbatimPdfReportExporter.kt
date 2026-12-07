@@ -12,6 +12,13 @@ import com.stressdetector.mobile.signal.PoincarePoint
 import com.stressdetector.mobile.signal.PpiIntervalSample
 import com.stressdetector.mobile.signal.PrvWindowKind
 import com.stressdetector.mobile.signal.SpectralStatus
+import com.stressdetector.mobile.visual.domain.VisualDecision
+import com.stressdetector.mobile.visual.domain.VisualEventKind
+import com.stressdetector.mobile.visual.domain.VisualFeature
+import com.stressdetector.mobile.visual.domain.VisualModality
+import com.stressdetector.mobile.visual.domain.VisualRecord
+import com.stressdetector.mobile.visual.domain.VisualRole
+import com.stressdetector.mobile.visual.domain.VisualTemporalClass
 import com.stressdetector.shared.PpgType
 import java.io.OutputStream
 import java.text.SimpleDateFormat
@@ -44,7 +51,8 @@ internal data class VerbatimPdfReportModel(
     val deferredMetricsNote: String,
     val channelSections: List<PdfChannelSection>,
     val thermalSummaryText: String?,
-    val markerSummaries: List<String>
+    val markerSummaries: List<String>,
+    val visualSummaryLines: List<String> = emptyList()
 )
 
 /**
@@ -58,22 +66,24 @@ object VerbatimPdfReportExporter {
     private const val MARGIN = 40f
     private const val CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2
 
-    fun tryExportToStream(detail: VerbatimSessionDetail, output: OutputStream): Boolean = try {
-        exportToStream(detail, null, null, output)
-        true
-    } catch (_: LinkageError) {
-        false
-    } catch (_: RuntimeException) {
-        false
-    }
+    fun tryExportToStream(detail: VerbatimSessionDetail, output: OutputStream, visualRecords: List<VisualRecord> = emptyList()): Boolean =
+        try {
+            exportToStream(detail, null, null, output, visualRecords)
+            true
+        } catch (_: LinkageError) {
+            false
+        } catch (_: RuntimeException) {
+            false
+        }
 
     fun exportToStream(
         detail: VerbatimSessionDetail,
         preferredChannel: PpgType? = null,
         selectedWindowKind: PrvWindowKind? = null,
-        output: OutputStream
+        output: OutputStream,
+        visualRecords: List<VisualRecord> = emptyList()
     ) {
-        val model = buildReportModel(detail, preferredChannel, selectedWindowKind)
+        val model = buildReportModel(detail, preferredChannel, selectedWindowKind, visualRecords)
         val document = PdfDocument()
         try {
             renderPages(document, model)
@@ -87,7 +97,8 @@ object VerbatimPdfReportExporter {
     internal fun buildReportModel(
         detail: VerbatimSessionDetail,
         preferredChannel: PpgType? = null,
-        selectedWindowKind: PrvWindowKind? = null
+        selectedWindowKind: PrvWindowKind? = null,
+        visualRecords: List<VisualRecord> = emptyList()
     ): VerbatimPdfReportModel {
         val summary = detail.summary
         val dateText = SimpleDateFormat("dd MMM yyyy, HH:mm 'UTC'", Locale("id", "ID"))
@@ -141,6 +152,8 @@ object VerbatimPdfReportExporter {
             "$timeStr · [${ev.markerType}] ${ev.copyText.take(86)}"
         }
 
+        val visualSummaryLines = buildVisualSummaryLines(visualRecords)
+
         return VerbatimPdfReportModel(
             headerTitle = "Laporan Ringkasan Sesi & Analisis PRV PPG",
             sessionAlias = sanitizeAlias(summary.sessionName),
@@ -158,8 +171,94 @@ object VerbatimPdfReportExporter {
                 "Physiological Age, Stress Index, dan Laju Pernapasan (EDR).",
             channelSections = sections,
             thermalSummaryText = thermalText,
-            markerSummaries = markerSummaries
+            markerSummaries = markerSummaries,
+            visualSummaryLines = visualSummaryLines
         )
+    }
+
+    private fun buildVisualSummaryLines(records: List<VisualRecord>): List<String> {
+        if (records.isEmpty()) return emptyList()
+        val closed = records.filter { it.evidence.kind == VisualEventKind.CANDIDATE_CLOSED }
+        val firstEvidence = records.first().evidence
+        val roleText = if (firstEvidence.role == VisualRole.CLINICIAN) "Psikolog" else "Klien"
+        val briefCount = closed.count { it.evidence.temporalClass == VisualTemporalClass.BRIEF_FACIAL_SHIFT }
+        val confirmedCount = closed.count { it.review?.decision == VisualDecision.CONFIRMED }
+        val dismissedCount = closed.count { it.review?.decision == VisualDecision.DISMISSED }
+        val pendingCount = closed.size - confirmedCount - dismissedCount
+        return buildList {
+            add(
+                "Target: $roleText · Kebijakan: ${firstEvidence.policyVersion} · " +
+                    "Kandidat: ${closed.size} ($briefCount pergeseran singkat <=500 ms)"
+            )
+            add("Status tinjauan: Dikonfirmasi $confirmedCount · Perlu ditinjau $pendingCount · Dikesampingkan $dismissedCount")
+            closed.take(12).forEach { record ->
+                val e = record.evidence
+                val min = e.elapsedMs.coerceAtLeast(0L) / 60_000L
+                val sec = (e.elapsedMs.coerceAtLeast(0L) / 1_000L) % 60L
+                val lane = if (e.feature?.modality == VisualModality.BODY) "Tubuh" else "Wajah"
+                val featureLabel = buildString {
+                    append(visualFeaturePdfLabel(e.feature))
+                    e.blockingZone?.let { append(" [${it.name}]") }
+                    e.pacifyingGesture?.let { append(" [${it.name}]") }
+                }
+                val durationMs = e.durationMs ?: (e.endMs - e.elapsedMs).coerceAtLeast(0L)
+                val zStr = e.robustZ?.let { String.format(Locale.US, "z=%.1f", it) } ?: "z=-"
+                val confStr = e.confidence?.let {
+                    String.format(Locale.US, " · kepercayaan %.0f%%", (it * 100.0).coerceIn(0.0, 100.0))
+                }.orEmpty()
+                val decisionLabel = when (record.review?.decision ?: VisualDecision.PENDING) {
+                    VisualDecision.CONFIRMED -> "Dikonfirmasi"
+                    VisualDecision.DISMISSED -> "Dikesampingkan"
+                    VisualDecision.PENDING -> "Perlu ditinjau"
+                }
+                add(
+                    String.format(
+                        Locale.US,
+                        "%02d:%02d · [%s] %s · %d ms · %s%s · %s",
+                        min,
+                        sec,
+                        lane,
+                        featureLabel,
+                        durationMs,
+                        zStr,
+                        confStr,
+                        decisionLabel
+                    )
+                )
+            }
+            add(
+                "Observasi visual berbasis landmark/blendshape MediaPipe; bukan FACS AU tervalidasi, " +
+                    "bukan diagnosis, bukan identifikasi biometrik; catatan psikolog & video tidak disertakan."
+            )
+        }
+    }
+
+    private fun visualFeaturePdfLabel(feature: VisualFeature?): String = when (feature) {
+        VisualFeature.BROW_MOVEMENT -> "Gerakan alis (AU1)"
+        VisualFeature.BROW_OUTER_RAISE -> "Angkatan alis luar (AU2)"
+        VisualFeature.BROW_LOWER -> "Penurunan alis (AU4)"
+        VisualFeature.BROW_TENSION_COMPOSITE -> "Ketegangan alis (AU1+2+4)"
+        VisualFeature.EYE_BLINK_TIGHTEN -> "Kedipan/kelopak"
+        VisualFeature.LIP_CORNER_PULL -> "Tarikan sudut bibir (AU12)"
+        VisualFeature.LIP_DIMPLER -> "Dimpler bibir (AU14)"
+        VisualFeature.LIP_CORNER_DEPRESS -> "Penurunan sudut bibir (AU15)"
+        VisualFeature.LIP_STRETCH -> "Peregangan bibir (AU20)"
+        VisualFeature.LIP_PRESS_TIGHTEN -> "Ketegangan bibir (AU23/24)"
+        VisualFeature.JAW_OPEN -> "Pembukaan rahang (AU25/26)"
+        VisualFeature.HEAD_YAW -> "Rotasi kepala"
+        VisualFeature.HEAD_PITCH -> "Anggukan kepala"
+        VisualFeature.HEAD_ROLL -> "Kemiringan kepala"
+        VisualFeature.GAZE_HORIZONTAL -> "Arah pandang horizontal"
+        VisualFeature.GAZE_VERTICAL -> "Arah pandang vertikal"
+        VisualFeature.SHOULDER_TILT -> "Kemiringan bahu"
+        VisualFeature.SHOULDER_ELEVATION -> "Elevasi bahu"
+        VisualFeature.TORSO_LEAN -> "Kemiringan torso"
+        VisualFeature.BODY_ORIENTATION -> "Orientasi tubuh"
+        VisualFeature.HAND_ACTIVITY -> "Aktivitas tangan"
+        VisualFeature.SELF_CONTACT_PROXIMITY -> "Kontak tangan-wajah"
+        VisualFeature.BLOCKING_BEHAVIOR -> "Postur penghalang (blocking)"
+        VisualFeature.PACIFYING_GESTURE -> "Gestur menenangkan diri"
+        null -> "Gerakan teramati"
     }
 
     private fun toChannelSection(r: DetailedPrvReport): PdfChannelSection {
@@ -332,7 +431,11 @@ object VerbatimPdfReportExporter {
 
         // Optional Page 2 for secondary independent channel or clinical session timeline
         val secondary = model.channelSections.drop(1)
-        if (secondary.isNotEmpty() || model.thermalSummaryText != null || model.markerSummaries.isNotEmpty()) {
+        if (secondary.isNotEmpty() ||
+            model.thermalSummaryText != null ||
+            model.markerSummaries.isNotEmpty() ||
+            model.visualSummaryLines.isNotEmpty()
+        ) {
             val page2 = document.startPage(PdfDocument.PageInfo.Builder(PAGE_WIDTH, PAGE_HEIGHT, pageNum).create())
             c = page2.canvas
             y = MARGIN + 8f
@@ -356,6 +459,18 @@ object VerbatimPdfReportExporter {
                     if (y < PAGE_HEIGHT - MARGIN - 20f) {
                         c.drawText(line, MARGIN + 4f, y, bodyPaint)
                         y += 13f
+                    }
+                }
+                y += 8f
+            }
+            if (model.visualSummaryLines.isNotEmpty() && y < PAGE_HEIGHT - MARGIN - 30f) {
+                c.drawText("Ringkasan Observasi Visual (Opt-In)", MARGIN, y, sectionPaint)
+                y += 14f
+                model.visualSummaryLines.forEachIndexed { idx, line ->
+                    if (y < PAGE_HEIGHT - MARGIN - 20f) {
+                        val paint = if (idx == model.visualSummaryLines.lastIndex) mutedPaint else bodyPaint
+                        c.drawText(line, MARGIN + 4f, y, paint)
+                        y += 12f
                     }
                 }
             }

@@ -1,0 +1,76 @@
+import java.security.MessageDigest
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import javax.tools.ToolProvider
+
+def originalCore = configurations.create("visualTasksCoreUpstream") {
+    canBeConsumed = false
+    canBeResolved = true
+    transitive = false
+}
+dependencies.add(originalCore.name, libs.mediapipe.core.get())
+
+def offlineCore = layout.buildDirectory.file("third-party/mediapipe-tasks-core-offline.aar")
+def factory = file("src/visualOffline/java/com/google/mediapipe/tasks/core/logging/TasksStatsLoggerFactory.java")
+def factoryEntry = "com/google/mediapipe/tasks/core/logging/TasksStatsLoggerFactory.class"
+def coreChecksum = "f4bcadaab6ae07e2ac2b4710da9f0b193603990f06832a8aefd81215b791981b"
+def replaceEntries = { File source, File target, Closure<byte[]> replacement ->
+    new ZipFile(source).withCloseable { input ->
+        new ZipOutputStream(target.newOutputStream()).withCloseable { output ->
+            input.entries().each { entry ->
+                byte[] replacementBytes = replacement(entry.name)
+                if (replacementBytes != null && replacementBytes.length == 0) return
+                def copied = new ZipEntry(entry.name)
+                copied.time = 0L
+                output.putNextEntry(copied)
+                if (replacementBytes != null) {
+                    output.write(replacementBytes)
+                } else if (!entry.directory) {
+                    input.getInputStream(entry).withCloseable { it.transferTo(output) }
+                }
+                output.closeEntry()
+            }
+        }
+    }
+}
+
+def prepareOfflineCore = tasks.register("prepareOfflineVisualRuntime") {
+    inputs.files(originalCore)
+    inputs.file(factory)
+    inputs.property("upstreamSha256", coreChecksum)
+    outputs.file(offlineCore)
+    doLast {
+        def upstream = originalCore.singleFile
+        def actual = MessageDigest.getInstance("SHA-256").digest(upstream.bytes).encodeHex().toString()
+        if (actual != coreChecksum) throw new GradleException("Unexpected MediaPipe Tasks Core artifact")
+        def classes = new File(temporaryDir, "original-core.jar")
+        new ZipFile(upstream).withCloseable { aar ->
+            aar.getInputStream(aar.getEntry("classes.jar")).withCloseable { classes.bytes = it.readAllBytes() }
+        }
+        def sdkClassPath = ([classes] + android.bootClasspath).collect { it.absolutePath }.join(File.pathSeparator)
+        int compile = ToolProvider.systemJavaCompiler.run(
+            null, null, null, "--release", "8", "-classpath", sdkClassPath,
+            "-d", temporaryDir.absolutePath, factory.absolutePath
+        )
+        if (compile != 0) throw new GradleException("Offline logger factory compilation failed")
+        def loggerPath = "com/google/mediapipe/tasks/core/logging/"
+        def patchedClasses = new File(temporaryDir, "offline-core.jar")
+        replaceEntries(classes, patchedClasses) { String name ->
+            if (name == factoryEntry) return new File(temporaryDir, factoryEntry).bytes
+            if (name.startsWith(loggerPath + "RemoteLoggingClient") || name.startsWith(loggerPath + "TasksStatsProtoLogger")) {
+                return new byte[0]
+            }
+            return null
+        }
+        def target = offlineCore.get().asFile
+        target.parentFile.mkdirs()
+        def staged = new File(temporaryDir, "tasks-core-offline.aar")
+        replaceEntries(upstream, staged) { String name -> name == "classes.jar" ? patchedClasses.bytes : null }
+        java.nio.file.Files.move(staged.toPath(), target.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+    }
+}
+dependencies.add("implementation", files(offlineCore).builtBy(prepareOfflineCore))
+dependencies.add("implementation", libs.mediapipe.protobuf.get())
+// MediaPipe's framework uses Flogger for local diagnostics independently of the removed metrics transport.
+dependencies.add("runtimeOnly", libs.mediapipe.flogger.backend.get())

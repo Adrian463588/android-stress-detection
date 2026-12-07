@@ -4,6 +4,14 @@ This document lists third-party software libraries, native runtimes, AI models, 
 
 ---
 
+## Verbatim+ visual dependencies
+
+| Component | Version | License and provenance |
+|---|---|---|
+| AndroidX CameraX Camera2, Lifecycle, View | 1.4.1 | Apache-2.0 |
+| Google MediaPipe Tasks Core and Vision | 0.10.26.1 | Apache-2.0. The local Tasks Core build replaces Google's metrics logger factory with the upstream dummy-logger behavior and removes the remote logger classes. |
+| MediaPipe Face Landmarker and Pose Landmarker Lite | Official float16 version 1 | Exact model bundle sources, checksums and the redistribution gate are recorded in the [visual runtime decision](docs/evidence/visual-observation/ADR_VISUAL_RUNTIME.md). |
+
 ## 1. Open-Source Android, Kotlin & JVM Libraries
 
 | Component | Version | License | Role |

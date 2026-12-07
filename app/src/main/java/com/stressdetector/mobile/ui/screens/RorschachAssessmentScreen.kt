@@ -245,7 +245,11 @@ internal fun RorschachAssessmentScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Anotasi Lokasi (Opsional)", style = MaterialTheme.typography.labelMedium)
-                    Switch(checked = annotationEnabled, onCheckedChange = { annotationEnabled = it })
+                    Switch(
+                        checked = annotationEnabled,
+                        onCheckedChange = { annotationEnabled = it },
+                        colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
+                    )
                 }
                 if (activeAnnotations.isNotEmpty()) {
                     TextButton(
@@ -384,7 +388,11 @@ internal fun RorschachAssessmentScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Popular (P)", style = MaterialTheme.typography.bodySmall)
-                        Switch(checked = selectedPopular, onCheckedChange = { selectedPopular = it })
+                        Switch(
+                            checked = selectedPopular,
+                            onCheckedChange = { selectedPopular = it },
+                            colors = com.stressdetector.mobile.ui.clinicalSwitchColors()
+                        )
                     }
                 }
             }

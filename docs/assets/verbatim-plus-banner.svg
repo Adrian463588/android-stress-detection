@@ -1,0 +1,170 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 500" width="1600" height="500" role="img" aria-labelledby="bannerTitle bannerDesc">
+  <title id="bannerTitle">Verbatim+ — Stress Detector Multimodal Clinical Observation</title>
+  <desc id="bannerDesc">Minimalist clinical research banner showing Verbatim+ multimodal capabilities: Galaxy Watch PPG and PRV waveforms, local speech F0 contour, and opt-in facial and body landmark geometry.</desc>
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1220" />
+      <stop offset="55%" stop-color="#0F1F2E" />
+      <stop offset="100%" stop-color="#0D363A" />
+    </linearGradient>
+    <linearGradient id="panelGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A" stop-opacity="0.88" />
+      <stop offset="100%" stop-color="#0D262B" stop-opacity="0.92" />
+    </linearGradient>
+    <linearGradient id="tealGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2DD4BF" stop-opacity="0.15" />
+      <stop offset="50%" stop-color="#2DD4BF" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.85" />
+    </linearGradient>
+    <linearGradient id="ppgFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#34D399" stop-opacity="0.0" />
+    </linearGradient>
+    <pattern id="gridPattern" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#94A3B8" stroke-width="0.6" stroke-opacity="0.08" />
+    </pattern>
+  </defs>
+
+  <!-- Main card (high-contrast border for GitHub Light & Dark modes) -->
+  <rect x="8" y="8" width="1584" height="484" rx="22" fill="url(#bgGrad)" stroke="#2DD4BF" stroke-opacity="0.35" stroke-width="2" />
+  <rect x="8" y="8" width="1584" height="484" rx="22" fill="url(#gridPattern)" />
+
+  <!-- Subtle left accent bar -->
+  <rect x="52" y="72" width="5" height="356" rx="2.5" fill="#2DD4BF" fill-opacity="0.85" />
+
+  <!-- Top capsule -->
+  <rect x="84" y="72" width="326" height="34" rx="17" fill="#0F766E" fill-opacity="0.32" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1" />
+  <circle cx="106" cy="89" r="4.5" fill="#2DD4BF" />
+  <text x="122" y="94" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="1.4" fill="#99F6E4">OFFLINE CLINICAL OBSERVATION</text>
+
+  <!-- Brand & Product Title -->
+  <text x="84" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="76" font-weight="700" letter-spacing="-1.5" fill="#F8FAFC">Verbatim<tspan fill="#2DD4BF">+</tspan></text>
+  <text x="466" y="182" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="500" fill="#94A3B8">·  Stress Detector</text>
+
+  <!-- Subtitle -->
+  <text x="84" y="234" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="400" fill="#CBD5E1">Multimodal Behavioral &amp; Biosignal Research Companion</text>
+  <line x1="84" y1="264" x2="720" y2="264" stroke="#334155" stroke-width="1.5" />
+
+  <!-- Feature pills row -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="15" font-weight="500">
+    <rect x="84" y="292" width="166" height="36" rx="8" fill="#1E293B" fill-opacity="0.9" stroke="#334155" stroke-width="1" />
+    <circle cx="102" cy="310" r="4" fill="#34D399" />
+    <text x="115" y="315" fill="#E2E8F0">PPG · PRV · Temp</text>
+
+    <rect x="264" y="292" width="176" height="36" rx="8" fill="#1E293B" fill-opacity="0.9" stroke="#334155" stroke-width="1" />
+    <circle cx="282" cy="310" r="4" fill="#38BDF8" />
+    <text x="295" y="315" fill="#E2E8F0">Voice · F0 · Sherpa</text>
+
+    <rect x="454" y="292" width="184" height="36" rx="8" fill="#1E293B" fill-opacity="0.9" stroke="#334155" stroke-width="1" />
+    <circle cx="472" cy="310" r="4" fill="#2DD4BF" />
+    <text x="485" y="315" fill="#E2E8F0">Opt-In Face &amp; Pose</text>
+
+    <rect x="652" y="292" width="198" height="36" rx="8" fill="#1E293B" fill-opacity="0.9" stroke="#334155" stroke-width="1" />
+    <circle cx="670" cy="310" r="4" fill="#FBBF24" />
+    <text x="683" y="315" fill="#E2E8F0">AI+ RAG · SQLCipher</text>
+  </g>
+
+  <!-- Honest clinical scope footer -->
+  <text x="84" y="400" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, Helvetica, Arial, sans-serif" font-size="15.5" font-weight="400" fill="#94A3B8">Android 8.0+ &amp; Galaxy Watch Wear OS 3.0+  ·  Zero Raw Video Saved  ·  Decision-Support Only</text>
+
+  <!-- Right Scientific Observation Viewport -->
+  <rect x="920" y="48" width="628" height="404" rx="18" fill="url(#panelGrad)" stroke="#2DD4BF" stroke-opacity="0.28" stroke-width="1.5" />
+
+  <!-- Top Left Sub-panel: PPG / PRV Signal -->
+  <rect x="944" y="72" width="330" height="168" rx="12" fill="#0B1324" stroke="#1E293B" stroke-width="1" />
+  <text x="962" y="96" font-family="'Segoe UI', Inter, monospace" font-size="12" font-weight="600" letter-spacing="1" fill="#34D399">PPG / PRV · GALAXY WATCH</text>
+  <line x1="960" y1="194" x2="1256" y2="194" stroke="#1E293B" stroke-width="1" stroke-dasharray="4 4" />
+  <path d="M 960 194 L 985 194 L 998 134 C 1004 128 1009 162 1018 168 C 1026 172 1031 157 1040 163 C 1049 169 1054 194 1068 194 L 1090 194 L 1103 128 C 1109 122 1114 159 1123 166 C 1131 171 1136 155 1145 162 C 1154 169 1160 194 1176 194 L 1196 194 L 1209 132 C 1215 126 1220 161 1229 167 C 1237 172 1242 158 1256 168 L 1256 194 Z" fill="url(#ppgFill)" />
+  <path d="M 960 194 L 985 194 L 998 134 C 1004 128 1009 162 1018 168 C 1026 172 1031 157 1040 163 C 1049 169 1054 194 1068 194 L 1090 194 L 1103 128 C 1109 122 1114 159 1123 166 C 1131 171 1136 155 1145 162 C 1154 169 1160 194 1176 194 L 1196 194 L 1209 132 C 1215 126 1220 161 1229 167 C 1237 172 1242 158 1256 168" fill="none" stroke="#34D399" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="1001" cy="133" r="4" fill="#6EE7B7" />
+  <circle cx="1106" cy="127" r="4" fill="#6EE7B7" />
+  <circle cx="1212" cy="131" r="4" fill="#6EE7B7" />
+
+  <!-- Bottom Left Sub-panel: Acoustic F0 Waveform -->
+  <rect x="944" y="258" width="330" height="170" rx="12" fill="#0B1324" stroke="#1E293B" stroke-width="1" />
+  <text x="962" y="282" font-family="'Segoe UI', Inter, monospace" font-size="12" font-weight="600" letter-spacing="1" fill="#38BDF8">ACOUSTIC · F0 &amp; DIARIZATION</text>
+  <line x1="960" y1="358" x2="1256" y2="358" stroke="#1E293B" stroke-width="1" />
+  <g stroke="#38BDF8" stroke-width="4" stroke-linecap="round" stroke-opacity="0.88">
+    <line x1="968" y1="348" x2="968" y2="368" />
+    <line x1="980" y1="336" x2="980" y2="380" />
+    <line x1="992" y1="316" x2="992" y2="400" />
+    <line x1="1004" y1="302" x2="1004" y2="414" />
+    <line x1="1016" y1="322" x2="1016" y2="394" />
+    <line x1="1028" y1="340" x2="1028" y2="376" />
+    <line x1="1040" y1="350" x2="1040" y2="366" />
+    <line x1="1052" y1="352" x2="1052" y2="364" />
+    <line x1="1064" y1="326" x2="1064" y2="390" />
+    <line x1="1076" y1="308" x2="1076" y2="408" />
+    <line x1="1088" y1="298" x2="1088" y2="418" />
+    <line x1="1100" y1="318" x2="1100" y2="398" />
+    <line x1="1112" y1="334" x2="1112" y2="382" />
+    <line x1="1124" y1="346" x2="1124" y2="370" />
+    <line x1="1136" y1="352" x2="1136" y2="364" />
+    <line x1="1148" y1="324" x2="1148" y2="392" />
+    <line x1="1160" y1="306" x2="1160" y2="410" />
+    <line x1="1172" y1="312" x2="1172" y2="404" />
+    <line x1="1184" y1="332" x2="1184" y2="384" />
+    <line x1="1196" y1="344" x2="1196" y2="372" />
+    <line x1="1208" y1="320" x2="1208" y2="396" />
+    <line x1="1220" y1="310" x2="1220" y2="406" />
+    <line x1="1232" y1="334" x2="1232" y2="382" />
+    <line x1="1244" y1="348" x2="1244" y2="368" />
+  </g>
+  <!-- F0 pitch contour -->
+  <path d="M 968 394 Q 1004 338 1040 374 T 1100 330 T 1172 342 T 1244 378" fill="none" stroke="#FBBF24" stroke-width="2" stroke-opacity="0.85" />
+
+  <!-- Right Sub-panel: Minimalist Facial & Upper-Body Pose Landmarks -->
+  <rect x="1292" y="72" width="232" height="356" rx="12" fill="#0B1324" stroke="#1E293B" stroke-width="1" />
+  <text x="1310" y="96" font-family="'Segoe UI', Inter, monospace" font-size="12" font-weight="600" letter-spacing="1" fill="#2DD4BF">OPT-IN LANDMARKS</text>
+
+  <!-- ROI calibration frame corners -->
+  <g stroke="#2DD4BF" stroke-width="2" stroke-opacity="0.55" fill="none">
+    <path d="M 1320 132 L 1320 116 L 1336 116" />
+    <path d="M 1480 116 L 1496 116 L 1496 132" />
+    <path d="M 1320 388 L 1320 404 L 1336 404" />
+    <path d="M 1480 404 L 1496 404 L 1496 388" />
+  </g>
+
+  <!-- Minimalist non-identifying face mesh contour & feature segments -->
+  <ellipse cx="1408" cy="204" rx="52" ry="68" fill="#0F766E" fill-opacity="0.12" stroke="#2DD4BF" stroke-opacity="0.55" stroke-width="1.6" />
+  <!-- Brows -->
+  <path d="M 1372 178 Q 1384 171 1396 177" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" />
+  <path d="M 1420 177 Q 1432 171 1444 178" fill="none" stroke="#5EEAD4" stroke-width="2" stroke-linecap="round" />
+  <!-- Eye apertures -->
+  <path d="M 1375 194 Q 1386 188 1397 194 Q 1386 200 1375 194 Z" fill="none" stroke="#38BDF8" stroke-width="1.6" />
+  <path d="M 1419 194 Q 1430 188 1441 194 Q 1430 200 1419 194 Z" fill="none" stroke="#38BDF8" stroke-width="1.6" />
+  <!-- Nose bridge & glabella axis -->
+  <line x1="1408" y1="175" x2="1408" y2="218" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="2 3" />
+  <!-- Mouth line -->
+  <path d="M 1388 238 Q 1408 244 1428 238" fill="none" stroke="#5EEAD4" stroke-width="1.8" stroke-linecap="round" />
+
+  <!-- Key face landmark nodes -->
+  <g fill="#2DD4BF">
+    <circle cx="1372" cy="178" r="2.8" />
+    <circle cx="1396" cy="177" r="2.8" />
+    <circle cx="1420" cy="177" r="2.8" />
+    <circle cx="1444" cy="178" r="2.8" />
+    <circle cx="1386" cy="194" r="2.8" fill="#38BDF8" />
+    <circle cx="1430" cy="194" r="2.8" fill="#38BDF8" />
+    <circle cx="1408" cy="216" r="3.2" fill="#F8FAFC" />
+    <circle cx="1388" cy="238" r="2.8" />
+    <circle cx="1428" cy="238" r="2.8" />
+    <circle cx="1408" cy="272" r="2.8" />
+  </g>
+
+  <!-- Upper-body pose lines (Shoulders -> Elbows -> Torso) -->
+  <line x1="1338" y1="312" x2="1478" y2="312" stroke="#34D399" stroke-width="2.4" stroke-linecap="round" />
+  <line x1="1338" y1="312" x2="1322" y2="378" stroke="#34D399" stroke-width="2" stroke-linecap="round" />
+  <line x1="1478" y1="312" x2="1494" y2="378" stroke="#34D399" stroke-width="2" stroke-linecap="round" />
+  <line x1="1338" y1="312" x2="1370" y2="394" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1.5" />
+  <line x1="1478" y1="312" x2="1446" y2="394" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1.5" />
+  <line x1="1370" y1="394" x2="1446" y2="394" stroke="#2DD4BF" stroke-opacity="0.45" stroke-width="1.5" />
+  <g fill="#34D399">
+    <circle cx="1338" cy="312" r="4.5" />
+    <circle cx="1478" cy="312" r="4.5" />
+    <circle cx="1322" cy="378" r="3.8" />
+    <circle cx="1494" cy="378" r="3.8" />
+    <circle cx="1370" cy="394" r="3.5" />
+    <circle cx="1446" cy="394" r="3.5" />
+  </g>
+</svg>

@@ -8,6 +8,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.stressdetector.mobile.visual.data.VisualEvidenceRow
+import com.stressdetector.mobile.visual.data.VisualObservationDao
+import com.stressdetector.mobile.visual.data.VisualReviewRow
+
 @Database(
     entities = [
         StressSessionEntity::class,
@@ -37,9 +41,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AiInterpretationEntity::class,
         ResearchExportManifestEntity::class,
         SkinTemperatureSampleEntity::class,
-        PrvAnalysisEntity::class
+        PrvAnalysisEntity::class,
+        VisualEvidenceRow::class,
+        VisualReviewRow::class
     ],
-    version = 26,
+    version = 27,
     exportSchema = false
 )
 abstract class StressDatabase : RoomDatabase() {
@@ -57,6 +63,7 @@ abstract class StressDatabase : RoomDatabase() {
     abstract fun longitudinalDao(): LongitudinalDao
     abstract fun skinTemperatureDao(): SkinTemperatureDao
     abstract fun prvAnalysisDao(): PrvAnalysisDao
+    abstract fun visualObservationDao(): VisualObservationDao
 
     companion object {
         @Volatile private var instance: StressDatabase? = null
@@ -95,9 +102,28 @@ abstract class StressDatabase : RoomDatabase() {
                 MIGRATION_22_23,
                 MIGRATION_23_24,
                 MIGRATION_24_25,
-                MIGRATION_25_26
+                MIGRATION_25_26,
+                MIGRATION_26_27
             )
             .build()
+
+        internal val MIGRATION_26_27 = object : Migration(26, 27) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS visual_evidence (id TEXT NOT NULL PRIMARY KEY, sessionId TEXT NOT NULL, path TEXT NOT NULL, " +
+                        "FOREIGN KEY(sessionId) REFERENCES verbatim_sessions(sessionId) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_visual_evidence_sessionId ON visual_evidence(sessionId)")
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS visual_reviews (id TEXT NOT NULL PRIMARY KEY, sessionId TEXT NOT NULL, " +
+                        "evidenceId TEXT NOT NULL, path TEXT NOT NULL, revision INTEGER NOT NULL, " +
+                        "FOREIGN KEY(evidenceId) REFERENCES visual_evidence(id) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                        "FOREIGN KEY(sessionId) REFERENCES verbatim_sessions(sessionId) ON UPDATE NO ACTION ON DELETE CASCADE)"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_visual_reviews_sessionId ON visual_reviews(sessionId)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS index_visual_reviews_evidenceId ON visual_reviews(evidenceId)")
+            }
+        }
 
         private val MIGRATION_1_4 = object : Migration(1, 4) {
             override fun migrate(database: SupportSQLiteDatabase) {

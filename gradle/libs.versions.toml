@@ -1,0 +1,14 @@
+[versions]
+camera = "1.4.1"
+mediapipe = "0.10.26.1"
+litert = "1.4.2"
+
+[libraries]
+camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camera" }
+camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camera" }
+camera-view = { module = "androidx.camera:camera-view", version.ref = "camera" }
+mediapipe-vision = { module = "com.google.mediapipe:tasks-vision", version.ref = "mediapipe" }
+mediapipe-core = { module = "com.google.mediapipe:tasks-core", version.ref = "mediapipe" }
+mediapipe-protobuf = { module = "com.google.protobuf:protobuf-javalite", version = "4.26.1" }
+mediapipe-flogger-backend = { module = "com.google.flogger:flogger-system-backend", version = "0.6" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }

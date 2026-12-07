@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -148,10 +149,7 @@ data class UnifiedSessionUiState(
 ) {
     /** Pure review projection; uses ViewModel's LRU cache when populated to avoid 200ms recomputation. */
     val cueAnalyses: Map<String, VerbatimCueAnalysis> by lazy {
-        cachedCueAnalyses ?: run {
-            val analyzer = VerbatimCueAnalyzer()
-            transcriptSegments.associate { it.id to analyzer.analyze(it) }
-        }
+        cachedCueAnalyses ?: VerbatimCueAnalyzer().analyzeSession(transcriptSegments)
     }
     val markerPlaybackOffsets: Map<String, Long> by lazy {
         divergenceEvents.mapNotNull { event ->
@@ -738,17 +736,10 @@ class UnifiedSessionViewModel(
         }
     }
 
-    private fun computeCachedCueAnalyses(segments: List<SpeechSegment>): Map<String, VerbatimCueAnalysis> {
-        val out = LinkedHashMap<String, VerbatimCueAnalysis>(segments.size)
+    private fun computeCachedCueAnalyses(segments: List<SpeechSegment>): Map<String, VerbatimCueAnalysis> =
         synchronized(cueCache) {
-            segments.forEach { seg ->
-                val cacheKey = "${seg.id}|${seg.displayText.hashCode()}|${seg.language}"
-                val analysis = cueCache[cacheKey] ?: cueAnalyzer.analyze(seg).also { cueCache[cacheKey] = it }
-                out[seg.id] = analysis
-            }
+            cueAnalyzer.analyzeSession(segments)
         }
-        return out
-    }
 
     private fun wearConnectionStatusText(wearState: WearConnectionState): String = when {
         wearState.reachabilityPhase == WearReachabilityPhase.STREAMING -> "Watch streaming"
@@ -816,7 +807,52 @@ class UnifiedSessionViewModel(
         timerJob = null
     }
 
-    fun startSession(sessionName: String = "Session", monitoringEnabled: Boolean = false) {
+    internal val visualObservation get() = unifiedSessionEngine.visualObservation
+
+    internal fun enableVisual(sessionId: String, config: com.stressdetector.mobile.visual.domain.VisualConfig) {
+        viewModelScope.launch { unifiedSessionEngine.configureVisual(sessionId, config) }
+    }
+
+    internal fun pauseVisual(sessionId: String, paused: Boolean) {
+        viewModelScope.launch { unifiedSessionEngine.pauseVisual(sessionId, paused) }
+    }
+
+    internal fun switchVisualLens(sessionId: String, lens: com.stressdetector.mobile.visual.domain.VisualLens) {
+        viewModelScope.launch { unifiedSessionEngine.switchVisualLens(sessionId, lens) }
+    }
+
+    internal fun revokeVisual(sessionId: String) {
+        viewModelScope.launch { unifiedSessionEngine.stopVisual(sessionId) }
+    }
+
+    internal fun setVisualRoiLock(sessionId: String, lock: com.stressdetector.mobile.visual.domain.VisualRoiLock?) {
+        unifiedSessionEngine.setVisualRoiLock(sessionId, lock)
+    }
+
+    internal fun recalibrateVisualBaseline(sessionId: String) {
+        viewModelScope.launch { unifiedSessionEngine.recalibrateVisualBaseline(sessionId) }
+    }
+
+    internal fun updateVisualThermalStatus(sessionId: String, statusCode: Int) {
+        viewModelScope.launch { unifiedSessionEngine.updateVisualThermalStatus(sessionId, statusCode) }
+    }
+
+    internal fun resumeVisualFromThermalPause(sessionId: String) {
+        viewModelScope.launch { unifiedSessionEngine.resumeVisualFromThermalPause(sessionId) }
+    }
+
+    internal fun setVisualEngineProfile(
+        sessionId: String,
+        profile: com.stressdetector.mobile.visual.domain.VisualEngineProfile
+    ) {
+        viewModelScope.launch { unifiedSessionEngine.setVisualEngineProfile(sessionId, profile) }
+    }
+
+    fun startSession(
+        sessionName: String = "Session",
+        monitoringEnabled: Boolean = false,
+        visual: com.stressdetector.mobile.visual.domain.VisualConfig? = null
+    ) {
         viewModelScope.launch {
             actionGate.run(ACTION_SESSION_START) {
                 if (unifiedSessionEngine.isSessionActive.value ||
@@ -843,7 +879,9 @@ class UnifiedSessionViewModel(
                 runCatching {
                     val audioInput = pendingAudioInput
                     val usePpg = monitoringEnabled && audioInput is AudioInputSource.Microphone
-                    applicationContext.startForegroundService(createStartIntent(sessionId, uniqueSessionName, audioInput, usePpg))
+                    applicationContext.startForegroundService(
+                        createStartIntent(sessionId, uniqueSessionName, audioInput, usePpg, visual)
+                    )
                     pendingAudioInput = AudioInputSource.Microphone
                 }.onFailure { error ->
                     if (error is kotlinx.coroutines.CancellationException) throw error
@@ -897,7 +935,8 @@ class UnifiedSessionViewModel(
         sessionId: String,
         name: String,
         input: AudioInputSource,
-        usePpg: Boolean
+        usePpg: Boolean,
+        visual: com.stressdetector.mobile.visual.domain.VisualConfig?
     ): android.content.Intent {
         val recording = grantSessionConsent(sessionId, ConsentScope.VERBATIM_RECORDING)
         val monitoring = if (usePpg) grantSessionConsent(sessionId, ConsentScope.LIVE_MONITORING) else null
@@ -916,6 +955,12 @@ class UnifiedSessionViewModel(
                 com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_WATCH_WEARER_ROLE,
                 _uiState.value.watchWearerRole.name
             )
+            if (input is AudioInputSource.Microphone && visual != null) {
+                putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_VISUAL_ROLE, visual.role.name)
+                putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_VISUAL_FACE, visual.face)
+                putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_VISUAL_BODY, visual.body)
+                putExtra(com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_VISUAL_LENS, visual.lens.name)
+            }
             if (input is AudioInputSource.Imported) {
                 putExtra(
                     com.stressdetector.mobile.service.UnifiedSessionService.EXTRA_AUDIO_URI,
@@ -1776,11 +1821,17 @@ class UnifiedSessionViewModel(
             successToast = "Laporan ringkas sesi & PRV (PDF) berhasil diekspor.",
             failMsg = "Ekspor laporan PDF gagal."
         ) { out ->
+            val visualRecords = runCatching {
+                com.stressdetector.mobile.di.AppLocator.visualObservationRepository(applicationContext)
+                    .observe(frozen.first.summary.sessionId)
+                    .first()
+            }.getOrDefault(emptyList())
             com.stressdetector.mobile.domain.engine.VerbatimPdfReportExporter.exportToStream(
                 detail = frozen.first,
                 preferredChannel = frozen.second,
                 selectedWindowKind = frozen.third,
-                output = out
+                output = out,
+                visualRecords = visualRecords
             )
         }
     }
@@ -1790,7 +1841,7 @@ class UnifiedSessionViewModel(
         openError: String,
         successToast: String,
         failMsg: String,
-        writer: (java.io.OutputStream) -> Unit
+        writer: suspend (java.io.OutputStream) -> Unit
     ) {
         if (!VerbatimWorkspace(_uiState.value).canManageStoredSessions) {
             _uiState.update { it.copy(error = "Selesaikan operasi sesi aktif sebelum ekspor.") }
@@ -1804,7 +1855,7 @@ class UnifiedSessionViewModel(
                         val stream = checkNotNull(applicationContext.contentResolver.openOutputStream(destination)) {
                             openError
                         }
-                        stream.use(writer)
+                        stream.use { writer(it) }
                         _effects.emit(UnifiedSessionEffect.ShowToast(successToast))
                     }.onFailure { error ->
                         if (error is kotlinx.coroutines.CancellationException) throw error

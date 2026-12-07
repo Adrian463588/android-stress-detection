@@ -41,7 +41,9 @@ internal fun VerbatimReviewText(analysis: VerbatimCueAnalysis, onPlayCue: (Long)
         buildAnnotatedString {
             append(analysis.text)
             analysis.cues.forEach { cue ->
-                addStyle(SpanStyle(background = highlight, color = highlightText), cue.startChar, cue.endCharExclusive)
+                if (cue.startChar >= 0 && cue.endCharExclusive > cue.startChar && cue.endCharExclusive <= analysis.text.length) {
+                    addStyle(SpanStyle(background = highlight, color = highlightText), cue.startChar, cue.endCharExclusive)
+                }
             }
         }
     }

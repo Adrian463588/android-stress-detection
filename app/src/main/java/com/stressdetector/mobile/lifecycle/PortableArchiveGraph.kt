@@ -13,11 +13,14 @@ internal class PortableArchiveGraph(private val schema: Map<String, List<Archive
     private val primaryKeys = mutableMapOf<String, MutableSet<String>>()
     private val artifactFolders = linkedSetOf<String>()
     private val audioPaths = linkedSetOf<String>()
+    private val visualPaths = linkedSetOf<String>()
+    private val visualOwners = mutableMapOf<String, String>()
+    private val visualId = Regex("[A-Za-z0-9_-]{1,128}")
     private val gson = Gson()
 
     fun include(table: String, row: List<Any?>): Boolean = when (table) {
         "transcript_segments", "ai_analyses", "live_sessions", "realtime_inference_records",
-        "divergence_events", "annotations", "skin_temperature_samples", "prv_analyses" ->
+        "divergence_events", "annotations", "skin_temperature_samples", "prv_analyses", "visual_evidence", "visual_reviews" ->
             value(table, row, "sessionId") in verbatimIds
         "psychology_codes" -> value(table, row, "segmentId") in segmentIds
         else -> true
@@ -45,9 +48,26 @@ internal class PortableArchiveGraph(private val schema: Map<String, List<Archive
                 reference("verbatim", id(table, row, "sessionId"))
             }
             "psychology_codes" -> reference("segment", id(table, row, "segmentId"))
+            "visual_evidence", "visual_reviews" -> recordVisual(table, row)
             "ai_analyses", "live_sessions", "realtime_inference_records", "divergence_events",
             "annotations", "skin_temperature_samples", "prv_analyses" ->
                 reference("verbatim", id(table, row, "sessionId"))
+        }
+    }
+
+    private fun recordVisual(table: String, row: List<Any?>) {
+        val session = id(table, row, "sessionId")
+        val rowId = id(table, row, "id")
+        require(session.matches(visualId) && rowId.matches(visualId)) { "Invalid visual identity" }
+        val path = id(table, row, "path")
+        require(path == "verbatim/$session/visual/$rowId.json.enc" && visualPaths.add(path)) {
+            "Invalid or duplicate visual evidence file"
+        }
+        reference("verbatim", session)
+        if (table == "visual_evidence") {
+            visualOwners[rowId] = session
+        } else {
+            require(visualOwners[id(table, row, "evidenceId")] == session) { "Orphan visual review" }
         }
     }
 
@@ -110,6 +130,10 @@ internal class PortableArchiveGraph(private val schema: Map<String, List<Archive
                 require(CORE_FILES.all { "$folder/$it" in inFolder }) { "Incomplete Verbatim artifact folder" }
                 selected += inFolder
             }
+        }
+        visualPaths.forEach { path ->
+            require(path in available) { "Referenced visual evidence is missing" }
+            selected += path
         }
         audioPaths.forEach { path ->
             require(path in available) { "Referenced Verbatim audio is missing" }
