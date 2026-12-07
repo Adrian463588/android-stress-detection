@@ -1,10 +1,10 @@
 <div align="center">
 
-![Verbatim+ — Stress Detector Multimodal Clinical Observation](docs/assets/verbatim-plus-banner.png)
+![Stress Detector — Integrated Physiological, Behavioral & AI-Assisted Analysis Workstation](docs/assets/stress-detector-banner.png)
 
-# Stress Detector & Verbatim+ — Android & Wear OS Companion
+# Stress Detector — Android & Wear OS Companion
 
-Offline Android & Galaxy Watch clinical research companion combining 5-minute PPG stress classification, local counseling audio & diarization, Kubios-inspired PRV, opt-in Verbatim+ visual movement tracking, 40 psychometric instruments, and local Gemma 4 RAG.
+Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-minute PPG stress classification, the **Verbatim+** counseling audio/diarization & opt-in visual workspace, Kubios-inspired PRV, 40 psychometric instruments, and local Gemma 4 RAG. Also pairs with the Windows **Stress Detector** desktop workstation ([`HRVSkripsi/stress-detector`](https://github.com/HRVSkripsi/stress-detector)).
 
 [![Pre-release v0.1.9-rc2](https://img.shields.io/badge/Pre--release-v0.1.9--rc2%20(build%2011)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2)
 [![Baseline v0.1.8-rc1](https://img.shields.io/badge/Baseline-v0.1.8--rc1-15803D?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.8-rc1)
@@ -60,7 +60,7 @@ Offline Android & Galaxy Watch clinical research companion combining 5-minute PP
 
 ## Project Overview
 
-**Stress Detector & Verbatim+** keeps all biosignal, speech, visual, and psychometric computation offline on the device:
+**Stress Detector** keeps all biosignal, speech, visual, and psychometric computation offline on the device (**Verbatim+** serves as a dedicated counseling, transcript, and evidence-review workspace inside the app):
 
 - **Home & History:** Fixed 300 s PPG stress classification (`[30, 270)s` core window, 180 s window, 10 s stride, max `7` valid windows) running independent ONNX models for `ppg_green` and `ppg_ir` (`ppg_red` diagnostic panel).
 - **Verbatim+ Clinical Workspace:** Synchronizes local microphone PCM, *Sherpa-ONNX* transcription/diarization, *openSMILE* `F0`/prosody, live Watch PPG/BPM/temperature, Kubios-inspired PRV (`PPI`, `RMSSD`, `SDNN`, `pNN50`, `SD1/SD2`, *Poincaré plot*), and optional opt-in camera observation.
