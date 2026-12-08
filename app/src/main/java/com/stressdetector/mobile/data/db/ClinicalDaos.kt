@@ -150,6 +150,12 @@ interface SkinTemperatureDao {
     @Query("SELECT * FROM skin_temperature_samples WHERE sessionId = :sessionId ORDER BY elapsedMillis ASC, sequenceNumber ASC")
     suspend fun getForSessionOnce(sessionId: String): List<SkinTemperatureSampleEntity>
 
+    @Query(
+        "SELECT * FROM skin_temperature_samples WHERE isValid = 1 AND skinTemperatureC IS NOT NULL " +
+            "ORDER BY receivedTimestampMs DESC, sequenceNumber DESC LIMIT 1"
+    )
+    suspend fun getLatestValidOnce(): SkinTemperatureSampleEntity?
+
     @Query("DELETE FROM skin_temperature_samples WHERE sessionId = :sessionId")
     suspend fun deleteForSession(sessionId: String)
 }

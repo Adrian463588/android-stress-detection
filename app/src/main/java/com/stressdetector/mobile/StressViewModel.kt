@@ -1340,6 +1340,9 @@ class StressViewModel(
             }
             runCatching { aiReminderCoordinator?.onSessionFinalized(sessionId) }
                 .onFailure { error -> Log.w(TAG, "Reminder update unavailable", error) }
+            runCatching {
+                com.stressdetector.mobile.widget.WidgetRefreshCoordinator.requestRefresh(getApplication())
+            }
             val chartResult = historyChartArtifactStore.saveCharts(
                 sessionId = sessionId,
                 charts = mapOf(PpgType.GREEN to core.green.chart, PpgType.IR to core.ir.chart)

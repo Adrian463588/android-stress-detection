@@ -26,7 +26,8 @@ data class AiReminderCoordinatorDependencies(
     val consentDao: ConsentDao,
     val stressHistorySettings: StressHistoryContextSettings,
     val notificationPermissionGranted: () -> Boolean,
-    val clock: () -> Instant = Instant::now
+    val clock: () -> Instant = Instant::now,
+    val onRemindersChanged: () -> Unit = {}
 )
 
 @Suppress("TooManyFunctions")
@@ -197,12 +198,14 @@ class DefaultAiReminderCoordinator(private val dependencies: AiReminderCoordinat
         )
         scheduler.enqueueDelivery(reminderId, scheduledAt)
         checkNotNull(repository.getById(reminderId)) { "Pengingat tindak lanjut gagal diverifikasi setelah penyimpanan." }
+        dependencies.onRemindersChanged()
         record
     }
 
     override suspend fun cancelPendingReminders(): Result<Unit> = runCatching {
         scheduler.cancelAll()
         repository.deletePending()
+        dependencies.onRemindersChanged()
     }
 
     private suspend fun canEnable(): Boolean = consentDao.getConsent(AI_REMINDER_CONSENT_TYPE)?.isGranted == true &&
