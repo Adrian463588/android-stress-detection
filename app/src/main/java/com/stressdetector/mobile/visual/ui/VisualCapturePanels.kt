@@ -335,7 +335,7 @@ internal fun VisualSetupSection(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    "Opsional · gerakan wajah (proksi FACS) & bahasa tubuh via kamera",
+                    "Analisis ekspresi & gestur kamera",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -544,7 +544,7 @@ internal fun VisualLiveEnableCard(
                 )
             }
             Text(
-                "Kamera belum aktif. Aktifkan untuk mengamati gerakan wajah (proksi FACS) & bahasa tubuh secara lokal.",
+                "Kamera belum aktif. Aktifkan untuk mengamati ekspresi wajah & gestur secara lokal.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

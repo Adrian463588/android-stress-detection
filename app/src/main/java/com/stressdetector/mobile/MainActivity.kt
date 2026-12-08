@@ -13,10 +13,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.with
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,7 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,8 +39,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -62,6 +67,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -408,6 +414,7 @@ private fun StressDetectorApp(
     val verbatimState by unifiedSessionViewModel.uiState.collectAsState()
     val navController = androidx.navigation.compose.rememberNavController()
     var showVerbatimExitDialog by remember { mutableStateOf(false) }
+    var requestedProfileDetail by rememberSaveable { mutableStateOf<String?>(null) }
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
     val selectedDestination = parentDestinationFor(currentRoute)
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -445,6 +452,11 @@ private fun StressDetectorApp(
     }
 
     fun navigateHome() = navigateToRoot(Screen.Home)
+
+    fun openModelSetup() {
+        requestedProfileDetail = "MODELS"
+        navigateToRoot(Screen.Profile)
+    }
 
     LaunchedEffect(currentRoute, permissionStatus.allGranted) {
         if (currentRoute == Screen.Home.route && permissionStatus.allGranted) {
@@ -620,7 +632,7 @@ private fun StressDetectorApp(
                                                 windowSizeClass = windowSizeClass
                                             ),
                                             onOpenPermissionSheet = onOpenPermissionSheet,
-                                            onNavigateToProfile = { navigateToRoot(Screen.Profile) },
+                                            onNavigateToProfile = ::openModelSetup,
                                             onSessionSelected = { sessionId ->
                                                 navController.navigate(Screen.HistoryDetail.createRoute(sessionId)) {
                                                     launchSingleTop = true
@@ -632,6 +644,8 @@ private fun StressDetectorApp(
                                         reportTab(
                                             viewModel = viewModel,
                                             windowSizeClass = windowSizeClass,
+                                            onStartSession = { navigateToRoot(Screen.Home) },
+                                            onOpenVerbatim = { navigateToRoot(Screen.Verbatim) },
                                             onSessionSelected = { sessionId ->
                                                 navController.navigate(Screen.HistoryDetail.createRoute(sessionId)) {
                                                     launchSingleTop = true
@@ -650,7 +664,7 @@ private fun StressDetectorApp(
                                         com.stressdetector.mobile.ui.screens.UnifiedSessionScreen(
                                             viewModel = unifiedSessionViewModel,
                                             windowWidthSizeClass = windowSizeClass,
-                                            onNavigateToProfile = { navigateToRoot(Screen.Profile) }
+                                            onNavigateToProfile = ::openModelSetup
                                         )
                                     },
                                     counselorScreen = {
@@ -666,7 +680,7 @@ private fun StressDetectorApp(
                                                         launchSingleTop = true
                                                     }
                                                 },
-                                                onNavigateToProfile = { navigateToRoot(Screen.Profile) },
+                                                onNavigateToProfile = ::openModelSetup,
                                                 onRequestNotificationPermission = onRequestNotificationPermission,
                                                 onOpenAssessments = {
                                                     navController.navigate(Screen.AssessmentCatalog.route) { launchSingleTop = true }
@@ -705,7 +719,9 @@ private fun StressDetectorApp(
                                                     launchSingleTop = true
                                                 }
                                             },
-                                            onRequestNotificationPermission = onRequestNotificationPermission
+                                            onRequestNotificationPermission = onRequestNotificationPermission,
+                                            initialDetailKey = requestedProfileDetail,
+                                            onInitialDetailConsumed = { requestedProfileDetail = null }
                                         )
                                     },
                                     documentLibraryScreen = {
@@ -889,25 +905,11 @@ private data class SessionUi(val state: MobileUiState, val permissionStatus: Per
 
 @Composable
 private fun sessionHeader() {
-    Column(
-        modifier = Modifier.padding(bottom = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
+    Column(modifier = Modifier.padding(bottom = 2.dp)) {
         Text(
-            text = "Home",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground
-        )
-        Spacer(Modifier.height(AppSpacing.Micro))
-        Text(
-            text = "Pengukuran stres",
+            text = "Beranda",
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground
-        )
-        Text(
-            text = "Pantau respons fisiologis Anda.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }
@@ -965,9 +967,14 @@ private fun modelWindowStatus(availability: PredictionAvailability.WarmingUp): S
 private fun reportTab(
     viewModel: StressViewModel,
     windowSizeClass: WindowWidthSizeClass = WindowWidthSizeClass.Compact,
+    onStartSession: () -> Unit = {},
+    onOpenVerbatim: () -> Unit = {},
     onSessionSelected: (String) -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val motion = LocalAppMotion.current
+    var calendarExpanded by rememberSaveable { mutableStateOf(false) }
+    val hasAnyHistory = state.history.isNotEmpty() || state.comparablePrvPoints.isNotEmpty()
     val horizontalPadding = when (windowSizeClass) {
         WindowWidthSizeClass.Expanded -> AppSpacing.Large
         WindowWidthSizeClass.Medium -> AppSpacing.ExtraLarge
@@ -978,98 +985,202 @@ private fun reportTab(
         contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = AppSpacing.Medium),
         verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
     ) {
-        item { reportHeader() }
-        item { selectedDaySummaryCard(state) }
-        item { weeklyTrendCard(state) }
         item {
-            com.stressdetector.mobile.ui.screens.ComparablePrvTrendSection(state, viewModel)
+            reportHeader(
+                showCalendarToggle = hasAnyHistory,
+                calendarExpanded = calendarExpanded,
+                onToggleCalendar = { calendarExpanded = !calendarExpanded }
+            )
         }
-        item { sessionHistoryCard(state, onSessionSelected) }
-        item { CalendarCard(state = state, viewModel = viewModel) }
+        if (!hasAnyHistory) {
+            item {
+                UnifiedEmptyOverviewCard(state)
+            }
+            item {
+                EmptyHistoryPrompt(
+                    onStartSession = onStartSession,
+                    onOpenVerbatim = onOpenVerbatim
+                )
+            }
+        } else {
+            if (calendarExpanded) {
+                item {
+                    val motionMs = motion.crossfadeDuration(com.stressdetector.mobile.ui.AppMotionSpec.STATE_MS)
+                    val exitMs = motion.crossfadeDuration(com.stressdetector.mobile.ui.AppMotionSpec.INSTANT_MS)
+                    AnimatedVisibility(
+                        visible = calendarExpanded,
+                        enter = if (motion.enabled) {
+                            fadeIn(tween(motionMs)) + expandVertically(tween(motionMs))
+                        } else {
+                            fadeIn(tween(motionMs))
+                        },
+                        exit = if (motion.enabled) {
+                            fadeOut(tween(exitMs)) + shrinkVertically(tween(exitMs))
+                        } else {
+                            fadeOut(tween(exitMs))
+                        }
+                    ) {
+                        CalendarCard(state = state, viewModel = viewModel)
+                    }
+                }
+            }
+            item { selectedDaySummaryCard(state) }
+            item { weeklyTrendCard(state) }
+            item {
+                com.stressdetector.mobile.ui.screens.ComparablePrvTrendSection(state, viewModel)
+            }
+            item { sessionHistoryCard(state, onSessionSelected) }
+        }
     }
 }
 
 @Composable
-private fun reportHeader() {
-    Column(modifier = Modifier.padding(bottom = AppSpacing.Micro), verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
+private fun reportHeader(showCalendarToggle: Boolean, calendarExpanded: Boolean, onToggleCalendar: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.Micro),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             text = "Riwayat",
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.onBackground
         )
-        Text(
-            text = "Rekaman sesi dan tren pengukuran",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (showCalendarToggle) {
+            TextButton(
+                onClick = onToggleCalendar,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .semantics {
+                        stateDescription = if (calendarExpanded) "Kalender terbuka" else "Kalender tertutup"
+                    }
+            ) {
+                androidx.compose.material3.Icon(
+                    Icons.Default.CalendarToday,
+                    contentDescription = null,
+                    modifier = Modifier.padding(end = 6.dp)
+                )
+                Text("Kalender")
+                androidx.compose.material3.Icon(
+                    if (calendarExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedEmptyOverviewCard(state: MobileUiState) {
+    PremiumCard(backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)) {
+            DaySummaryContent(state)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            WeeklyTrendContent(state)
+        }
+    }
+}
+
+@Composable
+private fun EmptyHistoryPrompt(onStartSession: () -> Unit, onOpenVerbatim: () -> Unit) {
+    PremiumCard(backgroundColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+            Text(
+                text = "Belum ada sesi tersimpan",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Mulai pengukuran 5 menit bersama Galaxy Watch untuk melihat tren stres dan riwayat harian.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Button(
+                onClick = onStartSession,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text("Mulai sesi")
+            }
+            TextButton(
+                onClick = onOpenVerbatim,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) {
+                Text("Buka Verbatim+")
+            }
+        }
     }
 }
 
 @Composable
 private fun selectedDaySummaryCard(state: MobileUiState) {
+    PremiumCard {
+        DaySummaryContent(state)
+    }
+}
+
+@Composable
+private fun DaySummaryContent(state: MobileUiState) {
     val summary = state.selectedDaySummary
     val clinical = MaterialTheme.clinicalColors
     val ratioPct = "%.0f".format(summary.stressRate * 100)
-    PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Ringkasan hari",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Ringkasan hari",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = formatDate(state.selectedReportDateMillis),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
-            ) {
-                SummaryPrimaryKpi(
-                    label = "Total sesi",
-                    value = "${summary.total}",
-                    valueColor = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryPrimaryKpi(
-                    label = "Rasio stres",
-                    value = "$ratioPct%",
-                    valueColor = if (summary.stressCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
+                    text = formatDate(state.selectedReportDateMillis),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
-            ) {
-                SummaryBreakdownItem(
-                    label = "Stres",
-                    value = "${summary.stressCount}",
-                    dotColor = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.weight(1f)
-                )
-                SummaryBreakdownItem(
-                    label = "Normal",
-                    value = "${summary.normalCount}",
-                    dotColor = clinical.physiological,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
+        ) {
+            SummaryPrimaryKpi(
+                label = "Total sesi",
+                value = "${summary.total}",
+                valueColor = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryPrimaryKpi(
+                label = "Rasio stres",
+                value = "$ratioPct%",
+                valueColor = if (summary.stressCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
+        ) {
+            SummaryBreakdownItem(
+                label = "Stres",
+                value = "${summary.stressCount}",
+                dotColor = MaterialTheme.colorScheme.error,
+                modifier = Modifier.weight(1f)
+            )
+            SummaryBreakdownItem(
+                label = "Normal",
+                value = "${summary.normalCount}",
+                dotColor = clinical.physiological,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
@@ -1114,57 +1225,62 @@ private fun SummaryBreakdownItem(label: String, value: String, dotColor: Color, 
 
 @Composable
 private fun weeklyTrendCard(state: MobileUiState) {
+    PremiumCard {
+        WeeklyTrendContent(state)
+    }
+}
+
+@Composable
+private fun WeeklyTrendContent(state: MobileUiState) {
     val maxTotal = state.weeklyTrend.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
     val allEmpty = state.weeklyTrend.isEmpty() || state.weeklyTrend.all { it.total == 0 }
     val barAreaHeight = if (allEmpty) 12 else HISTORY_TREND_BAR_MAX_HEIGHT_DP
-    PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Tren mingguan",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "7 hari terakhir",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (state.weeklyTrend.isEmpty()) {
+            Text(
+                text = "Belum ada data mingguan.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.Bottom
             ) {
-                Text(
-                    text = "Tren mingguan",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "7 hari terakhir",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                state.weeklyTrend.forEach { item ->
+                    WeeklyTrendDayBar(
+                        dayLabel = item.dayLabel,
+                        total = item.total,
+                        stressCount = item.stressCount,
+                        maxTotal = maxTotal,
+                        barAreaHeightDp = barAreaHeight,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-            if (state.weeklyTrend.isEmpty()) {
+            if (allEmpty) {
                 Text(
-                    text = "Belum ada data mingguan.",
+                    text = "Belum ada sesi dalam 7 hari terakhir.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    state.weeklyTrend.forEach { item ->
-                        WeeklyTrendDayBar(
-                            dayLabel = item.dayLabel,
-                            total = item.total,
-                            stressCount = item.stressCount,
-                            maxTotal = maxTotal,
-                            barAreaHeightDp = barAreaHeight,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-                if (allEmpty) {
-                    Text(
-                        text = "Belum ada sesi terukur dalam 7 hari terakhir.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
         }
     }
@@ -1224,7 +1340,6 @@ private fun WeeklyTrendDayBar(
 
 @Composable
 private fun sessionHistoryCard(state: MobileUiState, onSessionSelected: (String) -> Unit) {
-    val clinical = MaterialTheme.clinicalColors
     PremiumCard {
         Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
             Row(
@@ -1244,19 +1359,11 @@ private fun sessionHistoryCard(state: MobileUiState, onSessionSelected: (String)
                 )
             }
             if (state.selectedDayHistory.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .background(clinical.surfaceSubtle)
-                        .padding(AppSpacing.Small)
-                ) {
-                    Text(
-                        text = "Belum ada sesi PPG pada tanggal ini. Pilih tanggal lain di kalender.",
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
+                Text(
+                    text = "Tidak ada sesi pada tanggal ini. Pilih tanggal lain di Kalender.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
             } else {
                 state.selectedDayHistory.forEach { session ->
                     HistoryRow(session = session, onClick = { onSessionSelected(session.sessionId) })

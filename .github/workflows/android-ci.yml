@@ -30,4 +30,4 @@ jobs:
           python3 -c "import yaml, onnx, onnxruntime" 2>/dev/null || pip3 install --break-system-packages -q pyyaml onnx onnxruntime
           yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           chmod +x gradlew
-          ./gradlew :shared:test :app:testProductionDebugUnitTest :app:lintProductionDebug -PpythonExecutable=python3 --no-daemon
+          ./gradlew :app:ktlintCheck :shared:ktlintCheck :shared:test :app:testProductionDebugUnitTest :app:lintProductionDebug -PpythonExecutable=python3 --no-daemon

@@ -2,7 +2,6 @@
 
 package com.stressdetector.mobile.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,8 +76,7 @@ internal fun ComparablePrvTrendContent(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
         Column(
             modifier = Modifier.padding(AppSpacing.Medium),
@@ -94,11 +92,6 @@ internal fun ComparablePrvTrendContent(
             } else {
                 ComparablePrvGroupedList(grouped = grouped)
             }
-            Text(
-                text = "Dipisahkan menurut protokol, kanal PPG, dan pemakai Watch; hari tanpa sesi dibiarkan kosong.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.82f)
-            )
         }
     }
 }
@@ -112,7 +105,7 @@ private fun ComparablePrvHeader(filteredCount: Int) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Tren PRV Terbanding",
+            text = "Tren Stres & Pemulihan",
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f)
@@ -171,13 +164,10 @@ private fun PrvFilterSegmentedRow(selectedFilter: PrvHistoryFilter, onSelectFilt
 
 @Composable
 private fun ComparablePrvEmptyState(filterLabel: String) {
-    val clinical = MaterialTheme.clinicalColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .background(clinical.surfaceSubtle)
-            .padding(AppSpacing.Small),
+            .padding(vertical = AppSpacing.Micro),
         horizontalArrangement = Arrangement.spacedBy(AppSpacing.Small),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -189,12 +179,12 @@ private fun ComparablePrvEmptyState(filterLabel: String) {
         )
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Belum ada data PRV tervalidasi",
+                text = "Belum ada tren ketenangan",
                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Rekam sesi Verbatim+ dengan Galaxy Watch untuk melihat tren ($filterLabel).",
+                text = "Belum ada sesi yang cocok untuk filter $filterLabel.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

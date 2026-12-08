@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +61,15 @@ private fun LazyListScope.counselorMessageItems(model: CounselorScreenModel) {
     val runtime = model.runtime
     val state = runtime.state
     if (!state.isModelReady && state.phase != CounselorPhase.CRISIS_ESCALATION) {
-        item { ModelMissingCard(state.modelDownloadState, model.navigation.onNavigateToProfile) }
+        item {
+            ModelMissingCard(
+                downloadState = state.modelDownloadState,
+                onNavigateToProfile = model.navigation.onNavigateToProfile,
+                showQuickAlternatives = state.messages.isEmpty(),
+                onOpenAssessments = model.navigation.onOpenAssessments,
+                onNavigateToLibrary = model.navigation.onNavigateToLibrary
+            )
+        }
     }
     (state.crisisPersistenceState as? CrisisPersistenceState.RetryableFailure)?.let { failure ->
         item { CrisisPersistenceRetryCard(failure.message, runtime.viewModel::retryCrisisPersistence) }
@@ -122,34 +133,74 @@ private fun StatusMessageItem(model: CounselorScreenModel, message: String) {
 }
 
 @Composable
-private fun ModelMissingCard(downloadState: ModelDownloadState, onNavigateToProfile: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Model AI belum siap", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold))
-            Text(
-                modelDownloadMessage(downloadState),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            TextButton(
-                onClick = onNavigateToProfile,
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .semantics { contentDescription = "Buka Profile untuk menyiapkan model" }
-            ) { Text("Buka Profile") }
+private fun ModelMissingCard(
+    downloadState: ModelDownloadState,
+    onNavigateToProfile: () -> Unit,
+    showQuickAlternatives: Boolean = false,
+    onOpenAssessments: () -> Unit = {},
+    onNavigateToLibrary: () -> Unit = {}
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.large,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(AppSpacing.Medium), verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+                Text("Asisten AI belum siap", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
+                Text(
+                    modelDownloadMessage(downloadState),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Button(
+                    onClick = onNavigateToProfile,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Unduh asisten AI" }
+                ) { Text("Unduh Asisten AI") }
+            }
+        }
+        if (showQuickAlternatives) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = MaterialTheme.shapes.large,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(AppSpacing.Medium), verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+                    Text(
+                        "Tersedia sekarang",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        "Sambil menyiapkan model, Anda tetap dapat mengisi kuesioner atau membaca panduan lokal.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+                        OutlinedButton(
+                            onClick = onOpenAssessments,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Isi Asesmen") }
+                        OutlinedButton(
+                            onClick = onNavigateToLibrary,
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+                        ) { Text("Buka Pustaka") }
+                    }
+                }
+            }
         }
     }
 }
 
 private fun modelDownloadMessage(downloadState: ModelDownloadState): String = when (downloadState) {
-    is ModelDownloadState.Verifying -> "Model sedang diverifikasi. AI+ akan siap setelah checksum selesai."
-    is ModelDownloadState.Downloading -> "Model sedang diunduh. Proses dapat berlanjut saat aplikasi berada di latar belakang."
+    is ModelDownloadState.Verifying -> "Model sedang diverifikasi. AI+ akan siap sebentar lagi."
+    is ModelDownloadState.Downloading -> "Model sedang diunduh di latar belakang."
     is ModelDownloadState.WaitingForNetwork -> downloadState.message
-    is ModelDownloadState.TransferRetry -> "Transfer model gagal sementara: ${downloadState.message}"
-    else -> "Unduh dan verifikasi Gemma melalui Profile untuk menggunakan chatbot."
+    is ModelDownloadState.TransferRetry -> "Pengunduhan sempat terganggu: ${downloadState.message}"
+    else -> "Unduh model AI lokal untuk mulai berdiskusi secara privat di perangkat Anda."
 }
 
 @Composable
@@ -213,7 +264,7 @@ private fun emptyChatState() {
     ) {
         Text("Ada yang ingin kamu ceritakan?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold))
         Text(
-            "Bisa curhat, berdiskusi, atau meminta dukungan untuk menghadapi stres. Pesan diproses lokal saat Gemma siap.",
+            "Bisa bercerita, berdiskusi, atau meminta dukungan untuk menghadapi stres. Pesan diproses secara lokal.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

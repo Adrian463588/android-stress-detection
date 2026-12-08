@@ -31,12 +31,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -49,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +69,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.stressdetector.mobile.BuildConfig
 import com.stressdetector.mobile.domain.engine.CounselingInteractionMode
@@ -109,7 +114,9 @@ fun ProfileScreen(
     aiReminderViewModel: AiReminderViewModel? = null,
     onNavigateToLibrary: () -> Unit,
     onNavigateToPersona: () -> Unit,
-    onRequestNotificationPermission: () -> Unit = {}
+    onRequestNotificationPermission: () -> Unit = {},
+    initialDetailKey: String? = null,
+    onInitialDetailConsumed: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycleCompat()
     val aiReminderState = if (aiReminderViewModel == null) {
@@ -141,6 +148,13 @@ fun ProfileScreen(
         ?: 0
 
     var detailSheet by remember { mutableStateOf<ProfileDetail?>(null) }
+    LaunchedEffect(initialDetailKey) {
+        if (initialDetailKey == "MODELS") {
+            detailSheet = ProfileDetail.MODELS
+            showTechnicalDetails = false
+            onInitialDetailConsumed()
+        }
+    }
     val openDetail: (ProfileDetail) -> Unit = { detail ->
         detailSheet = detail
         showTechnicalDetails = false
@@ -202,21 +216,14 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = AppSpacing.Screen, vertical = AppSpacing.Medium),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Section)
+        contentPadding = PaddingValues(horizontal = AppSpacing.Screen, vertical = AppSpacing.Small),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
-                Text(
-                    text = "Profil",
-                    style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
-                )
-                Text(
-                    text = "Kesiapan aplikasi, model offline, dan data lokal.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+            Text(
+                text = "Profil",
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold)
+            )
         }
         item {
             ProfileReadinessCard(
@@ -242,28 +249,16 @@ fun ProfileScreen(
         item {
             ProfileOverviewSection(title = "Pengaturan") {
                 ProfileNavigationRow(
-                    title = "Penyimpanan offline",
-                    supporting = when {
-                        restoring -> "Pemulihan sedang berjalan"
-                        state.modelStorage.connected -> "Folder model tersambung"
-                        else -> "Hubungkan folder model untuk memakai file lokal"
-                    },
-                    onClick = { openDetail(ProfileDetail.STORAGE) }
-                )
-                ProfileNavigationRow(
                     title = "Model offline",
-                    supporting = "Gemma, Sherpa, embedding, dan Voice AI+",
-                    onClick = { openDetail(ProfileDetail.MODELS) },
-                    showDivider = true
+                    supporting = if (restoring) "Pemulihan sedang berjalan" else "Model percakapan & suara offline",
+                    onClick = { openDetail(ProfileDetail.MODELS) }
                 )
                 ProfileNavigationRow(
-                    title = "AI+ dan pengetahuan",
-                    supporting = "$documentCount dokumen · " +
-                        if (state.aiCounselorConsentGranted) {
-                            "persetujuan aktif"
-                        } else {
-                            "persetujuan belum diberikan"
-                        },
+                    title = "Asisten AI & Pustaka",
+                    supporting = run {
+                        val consentLabel = if (state.aiCounselorConsentGranted) "Aktif" else "Perlu persetujuan"
+                        if (documentCount > 0) "$consentLabel · $documentCount dokumen" else consentLabel
+                    },
                     onClick = { openDetail(ProfileDetail.AI) },
                     showDivider = true
                 )
@@ -273,35 +268,30 @@ fun ProfileScreen(
             ProfileOverviewSection(title = "Data dan keamanan") {
                 ProfileNavigationRow(
                     title = "Data lokal",
-                    supporting = "Ekspor, koneksi folder, dan hapus data dengan konfirmasi",
+                    supporting = "Cadangan terenkripsi, ekspor, dan hapus data",
                     onClick = { openDetail(ProfileDetail.DATA) }
+                )
+                ProfileNavigationRow(
+                    title = "Perangkat tertaut",
+                    supporting = "Sinkronkan dengan aplikasi PC",
+                    onClick = { openDetail(ProfileDetail.LINKED_DEVICE) },
+                    showDivider = true
                 )
             }
         }
         item {
-            ProfileOverviewSection(title = "Tentang aplikasi") {
-                ListItem(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 64.dp)
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "Stress Detector versi ${BuildConfig.VERSION_NAME}, build ${BuildConfig.VERSION_CODE}"
-                        },
-                    headlineContent = {
-                        Text(
-                            text = "Stress Detector · v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
-                            fontWeight = FontWeight.SemiBold
-                        )
+            Text(
+                text = "Versi ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = AppSpacing.Compact)
+                    .semantics {
+                        contentDescription = "Versi ${BuildConfig.VERSION_NAME}"
                     },
-                    supportingContent = {
-                        Text(
-                            text = "Purwarupa penelitian & edukasi nonkomersial · 40 instrumen psikometri · Offline-first",
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                )
-            }
+                textAlign = TextAlign.Center
+            )
         }
     }
 
@@ -373,11 +363,43 @@ fun ProfileScreen(
         }
         ProfileDetail.MODELS -> ProfileDetailSheet(
             title = "Model offline",
-            subtitle = "File diverifikasi sebelum dipakai. Runtime tidak kompatibel tidak dianggap hilang.",
+            subtitle = "Semua model diproses secara lokal dan diverifikasi sebelum dipakai.",
             onDismiss = { detailSheet = null }
         ) {
+            ListItem(
+                headlineContent = { Text("Folder model", fontWeight = FontWeight.SemiBold) },
+                supportingContent = {
+                    Text(
+                        when {
+                            restoring -> "Pemulihan folder sedang berjalan"
+                            state.modelStorage.connected -> "Folder model tersambung"
+                            else -> "Pilih folder StressDetection untuk menyimpan model lokal"
+                        }
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                trailingContent = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
+                        TextButton(
+                            onClick = {
+                                if (state.modelStorage.connected) {
+                                    viewModel.syncModelFolder()
+                                } else {
+                                    modelFolderLauncher.launch(null)
+                                }
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET_DP.dp)
+                        ) { Text(if (state.modelStorage.connected) "Sinkronkan" else "Hubungkan") }
+                        TextButton(
+                            onClick = { openDetail(ProfileDetail.STORAGE) },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET_DP.dp)
+                        ) { Text("Detail") }
+                    }
+                }
+            )
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ArtifactSettingsRow(
-                title = "Gemma AI Counselor",
+                title = "Asisten AI lokal",
                 status = gemmaStatusLabel(
                     activation = state.gemmaActivationState,
                     recovery = gemmaRecovery,
@@ -395,7 +417,7 @@ fun ProfileScreen(
             )
             val speechActionForSheet = speechAction
             ArtifactSettingsRow(
-                title = "Sherpa + Whisper offline",
+                title = "Transkripsi suara offline",
                 status = speechStatusLabel(
                     readiness = state.speechBundleReadiness,
                     capabilitiesReady = state.speechCapabilities.indonesianSttReady,
@@ -420,7 +442,7 @@ fun ProfileScreen(
             ArtifactSettingsRow(
                 title = "Voice AI+",
                 status = voiceStatusLabel(voiceReady, speechDownloadBusy, voiceRecovery),
-                supporting = "Input dan balasan suara memakai bundle Sherpa yang sama.",
+                supporting = "Input dan balasan suara memakai paket suara yang sama.",
                 action = if (voiceReady) {
                     ArtifactAction(
                         label = "Atur",
@@ -441,8 +463,8 @@ fun ProfileScreen(
             onDismiss = { detailSheet = null }
         ) {
             ListItem(
-                headlineContent = { Text("Persona AI Counselor") },
-                supportingContent = { Text("Atur gaya interaksi lokal AI Counselor.") },
+                headlineContent = { Text("Gaya interaksi AI+") },
+                supportingContent = { Text("Atur gaya interaksi asisten lokal AI+.") },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 trailingContent = {
                     TextButton(
@@ -455,7 +477,7 @@ fun ProfileScreen(
                 }
             )
             ListItem(
-                headlineContent = { Text("Knowledge Base") },
+                headlineContent = { Text("Pustaka referensi") },
                 supportingContent = { Text("$documentCount dokumen tersimpan") },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 trailingContent = {
@@ -595,6 +617,13 @@ fun ProfileScreen(
                 onClick = { requestDestructiveAction(ProfileDestructiveAction.PURGE_DATA) }
             )
         }
+        ProfileDetail.LINKED_DEVICE -> ProfileDetailSheet(
+            title = "Perangkat tertaut",
+            subtitle = "Hubungkan ke Stress Detector Desktop via TLS 1.3 dengan pinning sertifikat.",
+            onDismiss = { detailSheet = null }
+        ) {
+            ProfileLinkedDeviceSection()
+        }
         null -> Unit
     }
 
@@ -691,7 +720,8 @@ private enum class ProfileDetail {
     STORAGE,
     MODELS,
     AI,
-    DATA
+    DATA,
+    LINKED_DEVICE
 }
 
 @Composable
@@ -710,8 +740,8 @@ private fun ProfileReadinessCard(privacyReady: Boolean, storageStatus: String, s
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
             )
             ProfileStatusRow("Privasi", if (privacyReady) "Siap" else "Perlu setup", privacyReady)
-            ProfileStatusRow("Penyimpanan offline", storageStatus, storageReady)
-            ProfileStatusRow("AI Counselor", aiStatus, aiReady)
+            ProfileStatusRow("Folder model", storageStatus, storageReady)
+            ProfileStatusRow("Asisten AI", aiStatus, aiReady)
         }
     }
 }
@@ -740,7 +770,7 @@ private fun ProfileOverviewSection(title: String, content: @Composable ColumnSco
 private fun ProfileNavigationRow(title: String, supporting: String, onClick: () -> Unit, showDivider: Boolean = false) {
     Column {
         if (showDivider) {
-            Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         }
         ListItem(
             modifier = Modifier
@@ -756,10 +786,10 @@ private fun ProfileNavigationRow(title: String, supporting: String, onClick: () 
                 Text(supporting, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
             trailingContent = {
-                Text(
-                    text = "Kelola",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -861,7 +891,7 @@ private fun ArtifactSettingsRow(
         )
         progress?.let {
             LinearProgressIndicator(
-                progress = animatedProgress,
+                progress = { animatedProgress },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = AppSpacing.Medium)
@@ -917,7 +947,7 @@ internal fun AiCounselorPreferencesSection(
     onToggleBehavioralContext: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
-        Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Text(
             text = "Preferensi AI Counselor",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)

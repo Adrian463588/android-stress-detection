@@ -23,15 +23,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun PremiumCard(
     modifier: Modifier = Modifier,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
-    backgroundColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color? = null,
+    backgroundColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     content: @Composable () -> Unit
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = backgroundColor,
-        border = BorderStroke(width = 1.dp, color = borderColor)
+        border = borderColor?.let { BorderStroke(width = 1.dp, color = it) }
     ) {
         Box(
             modifier = Modifier

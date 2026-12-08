@@ -218,9 +218,8 @@ private fun SessionProgress(state: HomeUiState, statusColor: Color) {
         }
         return
     }
-    @Suppress("DEPRECATION")
     LinearProgressIndicator(
-        progress = state.progress.coerceIn(0f, 1f),
+        progress = { state.progress.coerceIn(0f, 1f) },
         modifier = Modifier.fillMaxWidth().height(6.dp),
         color = statusColor,
         trackColor = MaterialTheme.colorScheme.surfaceVariant
@@ -307,7 +306,7 @@ private fun ModelUnavailableButton(label: String, onOpenProfile: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = HOME_MIN_TOUCH_TARGET_DP.dp)
-            .semantics { contentDescription = "Buka Profile untuk memperbaiki model" },
+            .semantics { contentDescription = "Siapkan model melalui Profil" },
         colors = ButtonDefaults.buttonColors(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary

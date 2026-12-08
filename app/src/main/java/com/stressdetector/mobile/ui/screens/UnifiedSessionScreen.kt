@@ -61,9 +61,9 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -306,7 +306,7 @@ fun UnifiedSessionScreen(
     }
     var microphonePermanentlyDenied by remember { mutableStateOf(false) }
     var showSessionNameDialog by rememberSaveable { mutableStateOf(false) }
-    var sessionName by rememberSaveable { mutableStateOf("Sesi Verbatim") }
+    var sessionName by rememberSaveable { mutableStateOf(defaultVerbatimSessionName()) }
     var monitoringEnabled by rememberSaveable { mutableStateOf(false) }
     var consentConfirmedForPendingStart by rememberSaveable { mutableStateOf(false) }
     var deleteTargetSessionId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -947,7 +947,7 @@ private fun VerbatimReadinessBanner(uiState: UnifiedSessionUiState, onOpenProfil
                 Button(
                     onClick = onOpenProfile,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                ) { Text("Buka Profile") }
+                ) { Text("Siapkan di Profil") }
                 TextButton(
                     onClick = onRefreshReadiness,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -1055,7 +1055,7 @@ internal fun SessionSidebar(
                         Button(
                             onClick = onOpenProfile,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                        ) { Text("Buka Profile") }
+                        ) { Text("Siapkan di Profil") }
                     }
                 }
             }
@@ -1253,7 +1253,7 @@ internal fun SessionContent(
     microphoneGranted: Boolean = !microphoneDenied,
     microphonePermanentlyDenied: Boolean = false,
     onRequestMicrophonePermission: () -> Unit = onOpenMicrophoneSettings,
-    setupSessionName: String = "Sesi Verbatim",
+    setupSessionName: String = defaultVerbatimSessionName(),
     onSetupSessionNameChange: (String) -> Unit = {},
     setupMonitoringEnabled: Boolean = false,
     onSetupMonitoringEnabledChange: (Boolean) -> Unit = {},
@@ -1337,15 +1337,17 @@ internal fun SessionContent(
                     }
                     Column(Modifier.weight(1f)) {
                         Text("Verbatim+", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (workspace.capturing) sessionCommandStatus(uiState.sessionCommandState) else "Pendamping konseling lokal",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        )
+                        if (workspace.capturing) {
+                            Text(
+                                sessionCommandStatus(uiState.sessionCommandState),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                        }
                     }
                 }
-                Divider(color = MaterialTheme.clinicalColors.borderSubtle)
+                HorizontalDivider(color = MaterialTheme.clinicalColors.borderSubtle)
             }
         }
         LazyColumn(

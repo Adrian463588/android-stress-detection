@@ -3,6 +3,13 @@
 package com.stressdetector.mobile.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
@@ -29,14 +37,15 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Watch
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +77,9 @@ import com.stressdetector.mobile.data.WatchConnectionStatus
 import com.stressdetector.mobile.domain.engine.SpeechRuntimeState
 import com.stressdetector.mobile.domain.engine.VerbatimSessionSummary
 import com.stressdetector.mobile.domain.engine.WatchWearerRole
+import com.stressdetector.mobile.ui.AppMotionSpec
 import com.stressdetector.mobile.ui.AppSpacing
+import com.stressdetector.mobile.ui.LocalAppMotion
 import com.stressdetector.mobile.ui.clinicalColors
 import com.stressdetector.mobile.ui.clinicalSwitchColors
 import com.stressdetector.mobile.ui.viewmodels.UnifiedSessionUiState
@@ -78,6 +89,15 @@ import java.util.Locale
 
 private const val MAX_SESSION_NAME_LEN = 80
 private const val RECENT_SESSIONS_PREVIEW = 3
+
+internal fun defaultVerbatimSessionName(nowMillis: Long = System.currentTimeMillis()): String =
+    "Sesi ${SimpleDateFormat("dd MMM, HH:mm", Locale("id", "ID")).format(Date(nowMillis))}"
+
+internal fun formatWatchReadinessLabel(watchReady: Boolean, monitoringEnabled: Boolean): String = when {
+    watchReady -> "Galaxy Watch · Terhubung"
+    monitoringEnabled -> "Galaxy Watch · Belum terhubung"
+    else -> "Galaxy Watch · Nonaktif"
+}
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -107,31 +127,99 @@ internal fun VerbatimSessionSetupSurface(
     visualSetup: (@Composable () -> Unit)? = null
 ) {
     val clinical = MaterialTheme.clinicalColors
+    val motion = LocalAppMotion.current
     val canStart = consentChecked && uiState.canStartNewSession && sessionName.isNotBlank()
     var researchInfoExpanded by rememberSaveable { mutableStateOf(false) }
+    var editingSessionName by rememberSaveable { mutableStateOf(false) }
+    var draftSessionName by rememberSaveable(sessionName) { mutableStateOf(sessionName) }
+
+    if (editingSessionName) {
+        AlertDialog(
+            onDismissRequest = { editingSessionName = false },
+            title = { Text("Nama sesi") },
+            text = {
+                OutlinedTextField(
+                    value = draftSessionName,
+                    onValueChange = { draftSessionName = it.take(MAX_SESSION_NAME_LEN) },
+                    label = { Text("Nama sesi") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val trimmed = draftSessionName.trim()
+                        if (trimmed.isNotEmpty()) onSessionNameChange(trimmed)
+                        editingSessionName = false
+                    },
+                    enabled = draftSessionName.isNotBlank(),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Simpan") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { editingSessionName = false },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Batal") }
+            }
+        )
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Text("Sesi baru", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text(
-                "Siapkan sesi konseling Anda.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
 
-        OutlinedTextField(
-            value = sessionName,
-            onValueChange = { onSessionNameChange(it.take(MAX_SESSION_NAME_LEN)) },
-            label = { Text("Nama sesi") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button) {
+                    draftSessionName = sessionName
+                    editingSessionName = true
+                },
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = AppSpacing.Small, vertical = AppSpacing.Compact),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "Nama sesi",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        sessionName,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.width(AppSpacing.Compact))
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Ubah nama sesi",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
 
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
             Text(
                 "Bahasa transkripsi",
                 style = MaterialTheme.typography.labelMedium,
@@ -143,21 +231,21 @@ internal fun VerbatimSessionSetupSurface(
             )
         }
 
-        Divider(color = clinical.borderSubtle)
+        HorizontalDivider(color = clinical.borderSubtle)
 
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Compact)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "Pemantauan Galaxy Watch",
+                        "Galaxy Watch",
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
-                        "Opsional",
+                        "Pantau denyut nadi selama sesi",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -180,7 +268,13 @@ internal fun VerbatimSessionSetupSurface(
                 )
             }
 
-            AnimatedVisibility(visible = monitoringEnabled) {
+            AnimatedVisibility(
+                visible = monitoringEnabled,
+                enter = fadeIn(tween(motion.crossfadeDuration(AppMotionSpec.STATE_MS))) +
+                    if (motion.enabled) expandVertically(tween(AppMotionSpec.STATE_MS)) else EnterTransition.None,
+                exit = fadeOut(tween(motion.crossfadeDuration(AppMotionSpec.INSTANT_MS))) +
+                    if (motion.enabled) shrinkVertically(tween(AppMotionSpec.INSTANT_MS)) else ExitTransition.None
+            ) {
                 val activeRole = if (uiState.watchWearerRole == WatchWearerRole.PSYCHOLOGIST) {
                     WatchWearerRole.PSYCHOLOGIST
                 } else {
@@ -197,12 +291,12 @@ internal fun VerbatimSessionSetupSurface(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "Protokol baseline istirahat 5 menit (opsional)",
+                                "Baseline istirahat 5 menit",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                "Tandai sesi tenang 5 menit agar tren PRV dan spektral terbanding.",
+                                "Tandai sesi tenang agar tren ketenangan sebanding.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -226,74 +320,89 @@ internal fun VerbatimSessionSetupSurface(
         }
 
         if (visualSetup != null) {
-            Divider(color = clinical.borderSubtle)
+            HorizontalDivider(color = clinical.borderSubtle)
             visualSetup()
         }
 
-        Divider(color = clinical.borderSubtle)
-
-        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Kesiapan perangkat",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(onClick = onRefreshReadiness, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Periksa ulang kesiapan perangkat")
-                }
-            }
-            ReadinessStatusRow(
-                icon = Icons.Default.Mic,
-                label = "Mikrofon",
-                statusText = when {
-                    microphoneGranted -> "Siap"
-                    microphonePermanentlyDenied -> "Perlu setelan"
-                    else -> "Perlu izin"
-                },
-                statusColor = if (microphoneGranted) clinical.physiological else clinical.marker,
-                actionLabel = when {
-                    microphoneGranted -> null
-                    microphonePermanentlyDenied -> "Buka Setelan"
-                    else -> "Izinkan"
-                },
-                onAction = if (microphoneGranted) null else onRequestMicrophonePermission,
-                onRowClick = if (microphoneGranted) null else onRequestMicrophonePermission
-            )
-            val sttReady = uiState.speechRuntimeState is SpeechRuntimeState.Ready
-            ReadinessStatusRow(
-                icon = if (sttReady) Icons.Default.CheckCircle else Icons.Default.Warning,
-                label = "Transkripsi lokal",
-                statusText = when (uiState.speechRuntimeState) {
-                    SpeechRuntimeState.Ready -> "Siap"
-                    SpeechRuntimeState.Checking -> "Memeriksa…"
-                    is SpeechRuntimeState.Unavailable -> "Belum siap"
-                    is SpeechRuntimeState.Failed -> "Gagal"
-                },
-                statusColor = if (sttReady) clinical.physiological else clinical.recording,
-                actionLabel = if (sttReady || uiState.speechRuntimeState is SpeechRuntimeState.Checking) null else "Profile",
-                onAction = if (sttReady) null else onOpenProfile
-            )
-            val watchReady = uiState.wearConnectionState.status == WatchConnectionStatus.APP_REACHABLE ||
-                uiState.wearConnectionState.status == WatchConnectionStatus.RECORDING
-            ReadinessStatusRow(
-                icon = Icons.Default.Watch,
-                label = "Galaxy Watch",
-                statusText = when {
-                    watchReady -> uiState.wearConnectionState.lastPongNodeId?.let { "Siap · $it" } ?: "Siap"
-                    monitoringEnabled -> "Belum terhubung"
-                    else -> "Opsional · nonaktif"
-                },
-                statusColor = when {
-                    watchReady -> clinical.physiological
-                    monitoringEnabled -> clinical.marker
-                    else -> MaterialTheme.colorScheme.onSurfaceVariant
-                }
-            )
+        val sttReady = uiState.speechRuntimeState is SpeechRuntimeState.Ready
+        val watchReady = uiState.wearConnectionState.status == WatchConnectionStatus.APP_REACHABLE ||
+            uiState.wearConnectionState.status == WatchConnectionStatus.RECORDING
+        val watchStatusColor = when {
+            watchReady -> clinical.physiological
+            monitoringEnabled -> clinical.marker
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
 
-        Divider(color = clinical.borderSubtle)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = AppSpacing.Small, vertical = AppSpacing.Compact),
+                verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Watch, contentDescription = null, tint = watchStatusColor, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(AppSpacing.Compact))
+                    Text(
+                        formatWatchReadinessLabel(watchReady = watchReady, monitoringEnabled = monitoringEnabled),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = watchStatusColor,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    IconButton(onClick = onRefreshReadiness, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Periksa ulang kesiapan perangkat")
+                    }
+                }
+
+                if (!microphoneGranted) {
+                    ReadinessStatusRow(
+                        icon = Icons.Default.Mic,
+                        label = "Mikrofon",
+                        statusText = if (microphonePermanentlyDenied) "Perlu setelan" else "Perlu izin",
+                        statusColor = clinical.marker,
+                        actionLabel = if (microphonePermanentlyDenied) "Buka Setelan" else "Izinkan",
+                        onAction = onRequestMicrophonePermission,
+                        onRowClick = onRequestMicrophonePermission
+                    )
+                }
+
+                if (!sttReady) {
+                    ReadinessStatusRow(
+                        icon = Icons.Default.Warning,
+                        label = "Transkripsi lokal",
+                        statusText = when (uiState.speechRuntimeState) {
+                            SpeechRuntimeState.Checking -> "Memeriksa…"
+                            is SpeechRuntimeState.Unavailable -> "Belum siap"
+                            is SpeechRuntimeState.Failed -> "Gagal"
+                            SpeechRuntimeState.Ready -> "Siap"
+                        },
+                        statusColor = if (uiState.speechRuntimeState is SpeechRuntimeState.Checking) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            clinical.recording
+                        },
+                        actionLabel = if (uiState.speechRuntimeState is SpeechRuntimeState.Checking) null else "Unduh Transkripsi",
+                        onAction = if (uiState.speechRuntimeState is SpeechRuntimeState.Checking) null else onOpenProfile
+                    )
+                }
+
+                if (microphoneGranted && sttReady) {
+                    ReadinessStatusRow(
+                        icon = Icons.Default.CheckCircle,
+                        label = "Mikrofon & transkripsi",
+                        statusText = "Siap",
+                        statusColor = clinical.physiological
+                    )
+                }
+            }
+        }
 
         Row(
             modifier = Modifier
@@ -320,7 +429,9 @@ internal fun VerbatimSessionSetupSurface(
             enabled = canStart,
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
             ),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         ) {
@@ -328,8 +439,21 @@ internal fun VerbatimSessionSetupSurface(
             Spacer(Modifier.size(AppSpacing.Compact))
             Text("Mulai sesi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
-        uiState.startBlockMessage?.let { blocked ->
-            Text(blocked, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        val blockReason = uiState.startBlockMessage ?: if (!consentChecked) {
+            "Centang persetujuan perekaman untuk memulai."
+        } else {
+            null
+        }
+        blockReason?.let { blocked ->
+            Text(
+                blocked,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (uiState.startBlockMessage != null) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
         }
 
         FlowRow(
@@ -345,18 +469,18 @@ internal fun VerbatimSessionSetupSurface(
                 TextButton(onClick = onImportPackage, modifier = Modifier.heightIn(min = 48.dp)) {
                     Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(6.dp))
-                    Text("Impor sesi (ZIP)")
+                    Text("Impor sesi")
                 }
             }
             TextButton(onClick = onOpenDrawer, modifier = Modifier.heightIn(min = 48.dp)) {
                 Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.size(6.dp))
-                Text("Riwayat sesi")
+                Text("Riwayat")
             }
         }
 
         if (uiState.sessionHistory.isNotEmpty()) {
-            Divider(color = clinical.borderSubtle)
+            HorizontalDivider(color = clinical.borderSubtle)
             RecentSessionsQuickAccess(
                 sessions = uiState.sessionHistory.take(RECENT_SESSIONS_PREVIEW),
                 onSelectSession = onSelectSession
@@ -364,13 +488,12 @@ internal fun VerbatimSessionSetupSurface(
         }
 
         VerbatimDisclosure(
-            label = "Informasi & batasan prototipe riset",
+            label = "Informasi penggunaan",
             expanded = researchInfoExpanded,
             onExpandedChange = { researchInfoExpanded = it }
         ) {
             Text(
-                "Verbatim+ adalah alat bantu riset lokal untuk meninjau percakapan, sinyal akustik, dan denyut nadi. " +
-                    "Indikator yang tampil mendukung refleksi klinis, bukan diagnosis medis atau pendeteksi kebohongan.",
+                "Verbatim+ mencatat percakapan, suara, dan denyut nadi secara lokal sebagai pendukung refleksi klinis, bukan diagnosis medis.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -398,7 +521,7 @@ private fun LanguageSegmentedSelector(selectedLanguage: String, onSelect: (Strin
                         onClick = { onSelect("id") },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Divider(color = clinical.borderSubtle)
+                    HorizontalDivider(color = clinical.borderSubtle)
                     LanguageSegmentOption(
                         label = "English",
                         selected = selectedLanguage == "en",
@@ -541,19 +664,41 @@ private fun ReadinessStatusRow(
     ) {
         Icon(icon, contentDescription = null, tint = statusColor, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(AppSpacing.Small))
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(
-            statusText,
-            style = MaterialTheme.typography.labelLarge,
-            color = statusColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
         if (actionLabel != null && onAction != null) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    statusText,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = statusColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Spacer(Modifier.width(AppSpacing.Compact))
             TextButton(onClick = onAction, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(actionLabel)
+                Text(actionLabel, maxLines = 1, softWrap = false)
             }
+        } else {
+            Text(
+                label,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                statusText,
+                style = MaterialTheme.typography.labelLarge,
+                color = statusColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -596,7 +741,7 @@ private fun RecentSessionsQuickAccess(sessions: List<VerbatimSessionSummary>, on
                 }
             }
             if (index < sessions.lastIndex) {
-                Divider(color = clinical.borderSubtle)
+                HorizontalDivider(color = clinical.borderSubtle)
             }
         }
     }

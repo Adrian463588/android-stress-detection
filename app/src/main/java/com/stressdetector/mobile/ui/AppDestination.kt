@@ -11,9 +11,9 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.ui.graphics.vector.ImageVector
 
 sealed class Screen(val route: String, val label: String, val icon: ImageVector) {
-    object Home : Screen("home", "Home", Icons.Outlined.Home)
-    object History : Screen("history", "History", Icons.Outlined.History)
-    object HistoryDetail : Screen("history/{sessionId}", "Session report", Icons.Outlined.History) {
+    object Home : Screen("home", "Beranda", Icons.Outlined.Home)
+    object History : Screen("history", "Riwayat", Icons.Outlined.History)
+    object HistoryDetail : Screen("history/{sessionId}", "Laporan sesi", Icons.Outlined.History) {
         fun createRoute(sessionId: String): String = "history/${Uri.encode(sessionId)}"
     }
     object Verbatim : Screen("verbatim", "Verbatim+", Icons.Outlined.Mic)
@@ -26,10 +26,10 @@ sealed class Screen(val route: String, val label: String, val icon: ImageVector)
         fun createRoute(instrumentId: String, resultId: String): String =
             "assessments/${Uri.encode(instrumentId)}/result/${Uri.encode(resultId)}"
     }
-    object Profile : Screen("profile", "Profile", Icons.Outlined.Person)
-    object CounselorPersona : Screen("counselor-persona", "Persona", Icons.Outlined.Person)
-    object DocumentLibrary : Screen("documents", "Knowledge Base", Icons.Outlined.Description)
-    object DocumentDetail : Screen("documents/{documentId}", "Document detail", Icons.Outlined.Description) {
+    object Profile : Screen("profile", "Profil", Icons.Outlined.Person)
+    object CounselorPersona : Screen("counselor-persona", "Gaya AI+", Icons.Outlined.Person)
+    object DocumentLibrary : Screen("documents", "Pustaka", Icons.Outlined.Description)
+    object DocumentDetail : Screen("documents/{documentId}", "Detail pustaka", Icons.Outlined.Description) {
         fun createRoute(documentId: String): String = "documents/${Uri.encode(documentId)}"
     }
 }

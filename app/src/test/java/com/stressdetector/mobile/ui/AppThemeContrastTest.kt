@@ -52,6 +52,18 @@ class AppThemeContrastTest {
         assertTrue(contrastRatio(LightClinicalColors.acousticChart, lightSurface) >= 3.0)
         assertTrue(contrastRatio(LightClinicalColors.prvChart, lightSurface) >= 3.0)
         assertTrue(contrastRatio(LightClinicalColors.thermalChart, lightSurface) >= 3.0)
+
+        // Layered container surfaces & disabled CTA states (>= 4.5 text, >= 3.0 disabled)
+        val darkContainerLow = Color(0xFF101924)
+        val darkContainerHigh = Color(0xFF1E2C3A)
+        val lightContainerLow = Color(0xFFF3F6F8)
+        val lightContainerHigh = Color(0xFFE3EAEF)
+        assertTrue(contrastRatio(AppPalette.TextPrimary, darkContainerLow) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.TextSecondary, darkContainerLow) >= 4.5)
+        assertTrue(contrastRatio(AppPalette.TextSecondary, darkContainerHigh) >= 3.0)
+        assertTrue(contrastRatio(lightTextPrimary, lightContainerLow) >= 4.5)
+        assertTrue(contrastRatio(lightTextMuted, lightContainerLow) >= 4.5)
+        assertTrue(contrastRatio(lightTextMuted, lightContainerHigh) >= 3.0)
     }
 
     private fun contrastRatio(foreground: Color, background: Color): Double {

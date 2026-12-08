@@ -10,4 +10,9 @@ class AppDestinationTest {
         assertEquals(Screen.Profile, parentDestinationFor(Screen.CounselorPersona.route))
         assertEquals(Screen.Chat, parentDestinationFor("documents/doc-1"))
     }
+
+    @Test
+    fun bottomNavigationUsesUnifiedIndonesianAndBrandLabels() {
+        assertEquals(listOf("Beranda", "Riwayat", "Verbatim+", "AI+", "Profil"), APP_DESTINATIONS.map { it.label })
+    }
 }

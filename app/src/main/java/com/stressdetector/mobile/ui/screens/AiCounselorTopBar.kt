@@ -52,19 +52,26 @@ internal fun CounselorTopBar(model: CounselorScreenModel) {
             }
         },
         title = {
+            val showSubtitle = state.isModelReady ||
+                state.messages.isNotEmpty() ||
+                state.phase == CounselorPhase.CRISIS_ESCALATION ||
+                state.modelDownloadState is ModelDownloadState.Downloading ||
+                state.modelDownloadState is ModelDownloadState.Verifying
             Column {
                 Text(
-                    text = "AI Counselor",
+                    text = "AI+",
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                     maxLines = 1
                 )
-                Text(
-                    text = counselorSubtitle(state),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                )
+                if (showSubtitle) {
+                    Text(
+                        text = counselorSubtitle(state),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                    )
+                }
             }
         },
         actions = { CounselorTopBarActions(model, dialogs) }
@@ -99,7 +106,7 @@ private fun CounselorTopBarActions(model: CounselorScreenModel, dialogs: Counsel
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Dokumen") },
+                    text = { Text("Pustaka") },
                     leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
                     onClick = {
                         dialogs.onHeaderMenuChanged(false)
@@ -114,7 +121,7 @@ private fun CounselorTopBarActions(model: CounselorScreenModel, dialogs: Counsel
                     }
                 )
                 DropdownMenuItem(
-                    text = { Text("Pengaturan AI+ & Pengingat") },
+                    text = { Text("Pengaturan AI+") },
                     onClick = {
                         dialogs.onHeaderMenuChanged(false)
                         navigation.onNavigateToProfile()
@@ -154,7 +161,7 @@ private fun CounselorWebAction(state: CounselorUiState, onClick: () -> Unit) {
 @Composable
 private fun CounselorDestinationActions(navigation: CounselorNavigation) {
     TextButton(onClick = navigation.onNavigateToLibrary, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text("Dokumen")
+        Text("Pustaka")
     }
     TextButton(onClick = navigation.onOpenAssessments, modifier = Modifier.heightIn(min = 48.dp)) {
         Text("Asesmen")
@@ -174,14 +181,14 @@ private fun modelDownloadSubtitle(state: CounselorUiState): String? {
         is ModelDownloadState.Downloading -> "Model sedang diunduh"
         is ModelDownloadState.WaitingForNetwork -> downloadState.message
         is ModelDownloadState.TransferRetry -> "Transfer model akan dicoba lagi"
-        else -> "Model belum tersedia"
+        else -> "Perlu unduh model"
     }
 }
 
 private fun runtimeSubtitle(state: CounselorUiState): String = when {
     state.runtimeReadiness is LlmRuntimeReadiness.Unknown ||
         state.runtimeReadiness is LlmRuntimeReadiness.Checking -> "Memeriksa AI lokal"
-    state.runtimeReadiness is LlmRuntimeReadiness.Unavailable -> "Runtime bermasalah"
+    state.runtimeReadiness is LlmRuntimeReadiness.Unavailable -> "Layanan perlu dimuat ulang"
     state.retrievalMode == RagMode.WEB_GROUNDED -> "Berbasis sumber web"
     state.retrievalMode == RagMode.BUNDLED_GROUNDED -> "Berbasis dataset bawaan"
     state.retrievalMode == RagMode.GROUNDED -> "Berbasis dokumen"

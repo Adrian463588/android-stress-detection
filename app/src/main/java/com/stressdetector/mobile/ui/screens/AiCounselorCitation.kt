@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,7 +61,7 @@ internal fun CitationList(citations: List<KnowledgeCitation>, onOpenCitation: (S
         if (expanded) {
             Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
                 citations.forEachIndexed { index, citation ->
-                    if (index > 0) Divider()
+                    if (index > 0) HorizontalDivider()
                     CitationEvidence(
                         citation = citation,
                         webCitationNumber = citations.take(index + 1).count { it.sourceType == CitationSource.WEB },

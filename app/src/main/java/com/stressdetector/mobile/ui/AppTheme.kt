@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,13 @@ object AppSpacing {
 
 data class AppMotionSpec(val enabled: Boolean) {
     fun duration(milliseconds: Int): Int = if (enabled) milliseconds else 0
+    fun crossfadeDuration(milliseconds: Int): Int = if (enabled) milliseconds else REDUCED_FADE_MS.coerceAtMost(milliseconds)
+
+    companion object {
+        const val INSTANT_MS = 100
+        const val STATE_MS = 200
+        const val REDUCED_FADE_MS = 120
+    }
 }
 
 val LocalAppMotion = staticCompositionLocalOf { AppMotionSpec(enabled = true) }
@@ -125,6 +133,11 @@ private val AppColorScheme = darkColorScheme(
     background = AppPalette.Background,
     surface = AppPalette.Surface,
     surfaceVariant = AppPalette.SurfaceElevated,
+    surfaceContainerLowest = Color(0xFF09111A),
+    surfaceContainerLow = Color(0xFF101924),
+    surfaceContainer = AppPalette.Surface,
+    surfaceContainerHigh = AppPalette.SurfaceElevated,
+    surfaceContainerHighest = Color(0xFF253647),
     onBackground = AppPalette.TextPrimary,
     onSurface = AppPalette.TextPrimary,
     onSurfaceVariant = AppPalette.TextSecondary,
@@ -147,6 +160,11 @@ private val AppLightColorScheme = lightColorScheme(
     background = Color(0xFFF7F9FA),
     surface = Color(0xFFFFFFFF),
     surfaceVariant = Color(0xFFEAEFF3),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF3F6F8),
+    surfaceContainer = Color(0xFFECF1F4),
+    surfaceContainerHigh = Color(0xFFE3EAEF),
+    surfaceContainerHighest = Color(0xFFDAE3EA),
     onBackground = Color(0xFF14242D),
     onSurface = Color(0xFF14242D),
     onSurfaceVariant = Color(0xFF4B5D68),
@@ -160,38 +178,38 @@ private val AppLightColorScheme = lightColorScheme(
 private val AppTypography = Typography(
     displayMedium = TextStyle(
         fontSize = 40.sp,
-        lineHeight = 46.sp,
+        lineHeight = 48.sp,
         letterSpacing = (-0.5).sp,
         fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum"
     ),
     headlineSmall = TextStyle(
         fontSize = 24.sp,
-        lineHeight = 30.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.25).sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleLarge = TextStyle(
         fontSize = 20.sp,
-        lineHeight = 26.sp,
+        lineHeight = 28.sp,
         letterSpacing = (-0.15).sp,
         fontWeight = FontWeight.SemiBold
     ),
     titleMedium = TextStyle(
         fontSize = 16.sp,
-        lineHeight = 22.sp,
+        lineHeight = 23.sp,
         letterSpacing = 0.sp,
         fontWeight = FontWeight.SemiBold
     ),
     bodyLarge = TextStyle(
         fontSize = 16.sp,
-        lineHeight = 22.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.1.sp,
         fontWeight = FontWeight.Normal
     ),
     bodyMedium = TextStyle(
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.1.sp,
         fontWeight = FontWeight.Normal
     ),
@@ -222,6 +240,8 @@ private val AppTypography = Typography(
 )
 
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
+
+fun TextStyle.monoTabular(): TextStyle = copy(fontFamily = FontFamily.Monospace, fontFeatureSettings = "tnum")
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),

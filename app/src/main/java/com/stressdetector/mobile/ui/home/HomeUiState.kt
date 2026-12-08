@@ -106,7 +106,7 @@ data class HomeUiState(
     val connectionGuidance: String
         get() = when {
             modelGate.status == ModelGateStatus.UNAVAILABLE ->
-                "Model Android-ready belum tersedia. Buka Profile untuk memeriksa model dan checksum."
+                "Model deteksi belum siap. Siapkan model melalui Profil."
             modelGate.status == ModelGateStatus.CHECKING ->
                 "Memeriksa kesiapan model Android-ready."
             connection.probeStatus == ReachabilityProbeStatus.CHECKING ->

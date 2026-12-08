@@ -95,7 +95,7 @@ private fun HomeUiState.shouldRefreshConnection(isCheckingConnection: Boolean): 
     )
 
 private fun HomeUiState.startActionLabel(shouldRefreshConnection: Boolean): String = when {
-    status == HomeSessionStatus.MODEL_UNAVAILABLE -> "Buka Profile"
+    status == HomeSessionStatus.MODEL_UNAVAILABLE -> "Siapkan Model"
     shouldRefreshConnection -> "Coba koneksi"
     status == HomeSessionStatus.ERROR -> "Coba lagi"
     status == HomeSessionStatus.RESULT_READY -> "Mulai sesi baru"

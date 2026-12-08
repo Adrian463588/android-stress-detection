@@ -13,8 +13,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -59,7 +59,7 @@ fun AiReminderSettingsSection(state: AiReminderUiState, actions: AiReminderSetti
     val hasActiveScheduled = state.isManualFollowUp || state.status is AiReminderStatus.Scheduled
 
     Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
-        Divider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
         Text(
             text = "AI+ Reminder",
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)

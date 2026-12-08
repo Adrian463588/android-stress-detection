@@ -292,11 +292,14 @@ internal fun CounselorScaffold(model: CounselorScreenModel) {
             }
         }
     ) {
+        val showComposerBar = runtime.state.isModelReady ||
+            runtime.state.messages.isNotEmpty() ||
+            runtime.state.phase == CounselorPhase.CRISIS_ESCALATION
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
             topBar = { CounselorTopBar(model) },
-            bottomBar = { CounselorBottomBar(model) }
+            bottomBar = { if (showComposerBar) CounselorBottomBar(model) }
         ) { innerPadding -> CounselorMessageList(model, innerPadding) }
     }
 }
@@ -314,9 +317,9 @@ private fun CounselorBottomBar(model: CounselorScreenModel) {
                 .padding(horizontal = horizontalPadding, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            if (!state.isModelReady && state.phase != CounselorPhase.CRISIS_ESCALATION) {
+            if (!state.isModelReady && state.messages.isNotEmpty() && state.phase != CounselorPhase.CRISIS_ESCALATION) {
                 Text(
-                    text = "Gemma belum siap. Rekomendasi asesmen dan dukungan krisis tetap tersedia.",
+                    text = "Model AI belum siap · asesmen dan dukungan krisis tetap aktif.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.semantics {
