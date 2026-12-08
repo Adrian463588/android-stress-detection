@@ -6,8 +6,9 @@
 
 Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-minute PPG stress classification, the **Verbatim+** counseling audio/diarization & opt-in visual workspace, Kubios-inspired PRV, 40 psychometric instruments, and local Gemma 4 RAG. Also pairs with the Windows **Stress Detector** desktop workstation ([`HRVSkripsi/stress-detector`](https://github.com/HRVSkripsi/stress-detector)).
 
-[![Pre-release v0.1.9-rc2](https://img.shields.io/badge/Pre--release-v0.1.9--rc2%20(build%2011)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2)
-[![Baseline v0.1.8-rc1](https://img.shields.io/badge/Baseline-v0.1.8--rc1-15803D?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.8-rc1)
+[![Pre-release v0.1.10-rc1](https://img.shields.io/badge/Pre--release-v0.1.10--rc1%20(build%2012)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.10-rc1)
+[![Desktop v0.1.2](https://img.shields.io/badge/Desktop-v0.1.2%20(Windows%20x64)-15803D?style=for-the-badge)](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2)
+[![Baseline v0.1.9-rc2](https://img.shields.io/badge/Baseline-v0.1.9--rc2%20(build%2011)-475569?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/Adrian463588/android-stress-detection/android-ci.yml?branch=main&style=for-the-badge&label=Android%20CI)](https://github.com/Adrian463588/android-stress-detection/actions/workflows/android-ci.yml)
 [![Platform Android & Wear OS](https://img.shields.io/badge/Platform-Android%208.0%2B%20%26%20Wear%20OS%203.0%2B-334155?style=for-the-badge)](#system-requirements--build)
 [![License Non-Commercial Research](https://img.shields.io/badge/License-Non--Commercial%20Research-B45309?style=for-the-badge)](LICENSE)
@@ -18,31 +19,31 @@ Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-mi
 
 ## Quick Download & Install
 
-> **Release status:** [`android-v0.1.9-rc2`](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.9-rc2) (`versionCode 11`, [release notes](docs/releases/android-v0.1.9-rc2.md)) adds **Verbatim+ Visual Observation** (`multimodal-behavior-v4`) with LibreFace 2.0 INT8 ONNX, MoveNet LiteRT, 4-tier adaptive thermal throttling, and append-only clinician review undo/history. Host JVM tests (`1,129/1,129`) and physical Samsung Galaxy S20 Ultra instrumentation (`33/33`) pass; paired Galaxy Watch5 Pro soak runs remain `BLOCKED`.
+> **Release status:** [`android-v0.1.10-rc1`](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.10-rc1) (`versionCode 12`, [release notes](docs/releases/android-v0.1.10-rc1.md)) pairs with Windows **Stress Detector Desktop** [`v0.1.2`](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2). Fresh debug APK install (`adb install -r -d`) and live launch on physical **POCO X7 Pro** (`2412DPC0AG`, Android 16 / API 36) pass with `0` crashes (`Thermal Status: 0`, `32.7 °C` skin/battery, `311.6 MB` PSS), `connectedProductionDebugAndroidTest` passes (`25` passed, `1` skipped interactive SAF picker, `0` failed), `:app:ktlintCheck` + `:shared:ktlintCheck` pass clean, and **Samsung Galaxy Watch5 Pro** (`SM-R920`) is live on Wear OS `0.1.2-rc1`; paired multi-hour Watch5 Pro soak runs remain `BLOCKED`.
 
 <div align="center">
 
 <p>
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-android-v0.1.9-rc2.apk">
-    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.9--rc2)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (v0.1.9-rc2)" />
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.10-rc1/stress-detector-android-v0.1.10-rc1.apk">
+    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.10--rc1)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (v0.1.10-rc1)" />
   </a>
   &nbsp;
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-wear-v0.1.2-rc1.apk">
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.10-rc1/stress-detector-wear-v0.1.2-rc1.apk">
     <img src="https://img.shields.io/badge/Download-Galaxy%20Watch%20APK%20(v0.1.2--rc1)-166534?style=for-the-badge&logo=wearos&logoColor=white" alt="Download Galaxy Watch APK (v0.1.2-rc1)" />
   </a>
 </p>
 
-[All Releases](https://github.com/Adrian463588/android-stress-detection/releases) · [v0.1.9-rc2 Release Notes](docs/releases/android-v0.1.9-rc2.md) · [SHA-256 Checksums](docs/releases/SHA256SUMS-v0.1.9-rc2.txt) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+[All Releases](https://github.com/Adrian463588/android-stress-detection/releases) · [v0.1.10-rc1 Release Notes](docs/releases/android-v0.1.10-rc1.md) · [SHA-256 Checksums](docs/releases/SHA256SUMS-v0.1.10-rc1.txt) · [Desktop Workstation v0.1.2](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
 </div>
 
 ### Install in 3 Steps
 
-1. **Install the Phone APK (`Android 8.0+`):** Download [`stress-detector-android-v0.1.9-rc2.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-android-v0.1.9-rc2.apk) directly on your device (allow *Install unknown apps*), or install via ADB preserving existing local sessions:
+1. **Install the Phone APK (`Android 8.0+`):** Download [`stress-detector-android-v0.1.10-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.10-rc1/stress-detector-android-v0.1.10-rc1.apk) directly on your device (allow *Install unknown apps*), or install via ADB preserving existing local sessions:
    ```powershell
-   adb install -r -d stress-detector-android-v0.1.9-rc2.apk
+   adb install -r -d stress-detector-android-v0.1.10-rc1.apk
    ```
-2. **Optional — Install the Galaxy Watch APK (`Wear OS 3.0+`):** For live PPG, PRV, and continuous skin temperature, install [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.9-rc2/stress-detector-wear-v0.1.2-rc1.apk) on your Galaxy Watch and grant body-sensor permissions (`BODY_SENSORS`, `READ_HEART_RATE`, `READ_SKIN_TEMPERATURE`):
+2. **Optional — Install the Galaxy Watch APK (`Wear OS 3.0+`):** For live PPG, PRV, and continuous skin temperature, install [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.10-rc1/stress-detector-wear-v0.1.2-rc1.apk) on your Galaxy Watch and grant body-sensor permissions (`BODY_SENSORS`, `READ_HEART_RATE`, `READ_SKIN_TEMPERATURE`):
    ```powershell
    adb -s <watch-serial-or-ip> install -r -d stress-detector-wear-v0.1.2-rc1.apk
    ```
@@ -52,9 +53,10 @@ Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-mi
 
 | Component | Version (`versionCode`) | Minimum SDK | Verified Hardware | Status |
 |---|---|---|---|---|
-| Phone Android (`com.stressdetector`) | `0.1.9-rc2` (`11`) | Android 8.0 Oreo (API 26) | Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Pre-release (`1,129` JVM · `33/33` S20 Ultra `androidTest`; paired Watch5 Pro soak `BLOCKED`) |
-| Phone Android Baseline (`com.stressdetector`) | `0.1.8-rc1` (`9`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (Android 16), Galaxy S20 Ultra (Android 13) | Prior pre-release (`133/133` dual-device `androidTest`) |
+| Phone Android (`com.stressdetector`) | `0.1.10-rc1` (`12`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (`2412DPC0AG`, Android 16 / API 36), Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Pre-release (`25/25` executed · `1` skipped SAF picker on POCO X7 Pro · `:app:ktlintCheck` clean; paired multi-hour Watch5 Pro soak `BLOCKED`) |
+| Phone Android Baseline (`com.stressdetector`) | `0.1.9-rc2` (`11`) | Android 8.0 Oreo (API 26) | Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Prior pre-release (`1,129` JVM · `33/33` S20 Ultra `androidTest`) |
 | Galaxy Watch (`com.stressdetector`) | `0.1.2-rc1` (`3`) | Wear OS / Android 9.0 (API 28) | Samsung Galaxy Watch5 Pro (`SM-R920`, Wear OS 6) | Verified live PPG, HR, PRV & continuous skin temp |
+| Windows Desktop (`Stress Detector`) | `0.1.2` | Windows 10/11 x64 | Workstation x64 | Signed-off via [`HRVSkripsi/stress-detector`](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2) (`44/44` Rust · `4/4` Playwright · live EXE & NSIS verified) |
 
 ---
 
@@ -154,6 +156,7 @@ python scripts/test_publication_safety.py
 
 ## Verification, Limitations & License
 
+- **Verified (`v0.1.10-rc1`, build `12`):** Built `:app:assembleProductionDebug` (`384,301,051` B) & R8 `:app:assembleProductionRelease` (`354,704,441` B, [`SHA256SUMS-v0.1.10-rc1.txt`](docs/releases/SHA256SUMS-v0.1.10-rc1.txt)), installed fresh debug APK (`adb install -r -d`) onto physical **POCO X7 Pro** (`2412DPC0AG`, Android 16 / API 36) with `0` crashes (`Thermal Status: 0`, `32.7 °C` skin/battery, `311,589 KB` PSS), passed `:app:connectedProductionDebugAndroidTest` (`25` passed, `1` skipped interactive SAF picker, `0` failed) and `:app:ktlintCheck :shared:ktlintCheck`, and verified **Samsung Galaxy Watch5 Pro** (`SM-R920`) on Wear OS `0.1.2-rc1`. See [`android-v0.1.10-rc1.md`](docs/releases/android-v0.1.10-rc1.md).
 - **Verified (`v0.1.9-rc2`):** `1,129 / 1,129` JVM unit tests PASS (`:shared` 45, `:inference` 34, `:wear` 36, `:app` 1,014), Android Lint PASS, R8 release APKs verified ([`SHA256SUMS-v0.1.9-rc2.txt`](docs/releases/SHA256SUMS-v0.1.9-rc2.txt)), `33 / 33` physical Galaxy S20 Ultra (`SM-G988B`, Android 13) instrumentation tests PASS (`64.675 s`; CPU `P50 83.76 ms` / `P95 131.17 ms` / `11.05 fps` / `PSS +57,993 KB` / thermal `0`; GPU `P50 91.24 ms` / `P95 111.20 ms` / `10.98 fps` / thermal `0`), with `Active Camera Clients: []` and `0` raw stored media files. See [`android-v0.1.9-rc2.md`](docs/releases/android-v0.1.9-rc2.md).
 - **Blocked / Open:** Paired Watch5 Pro soak runs (`60/120` min & live concurrent A/B/C benchmarks), `S Pen` hardware checks, human-coded FACS benchmarks (`DISFA`/`BP4D`), `>=60 FPS` spotting (`SAMM`/`CAS(ME)3`), external `openface3_multitask`/`pyfeat_student_au`/`megc2026_tcn` weights, physical tablet TalkBack sweep, and public model redistribution review.
 - **License:** [**Research, Educational and Non-Commercial Use Only License**](LICENSE) (source-available non-commercial; not OSI Open Source). See [**`THIRD_PARTY_NOTICES.md`**](THIRD_PARTY_NOTICES.md). Copyright © 2026 **Adrian Syah Abidin**.
