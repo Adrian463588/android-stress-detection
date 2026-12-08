@@ -6,9 +6,9 @@
 
 Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-minute PPG stress classification, the **Verbatim+** counseling audio/diarization & opt-in visual workspace, Kubios-inspired PRV, 40 psychometric instruments, and local Gemma 4 RAG. Also pairs with the Windows **Stress Detector** desktop workstation ([`HRVSkripsi/stress-detector`](https://github.com/HRVSkripsi/stress-detector)).
 
-[![Pre-release v0.1.11-rc1](https://img.shields.io/badge/Pre--release-v0.1.11--rc1%20(build%2013)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.11-rc1)
+[![Pre-release v0.1.12-rc1](https://img.shields.io/badge/Pre--release-v0.1.12--rc1%20(build%2014)-0F766E?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.12-rc1)
 [![Desktop v0.1.2](https://img.shields.io/badge/Desktop-v0.1.2%20(Windows%20x64)-15803D?style=for-the-badge)](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2)
-[![Baseline v0.1.10-rc1](https://img.shields.io/badge/Baseline-v0.1.10--rc1%20(build%2012)-475569?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.10-rc1)
+[![Baseline v0.1.11-rc1](https://img.shields.io/badge/Baseline-v0.1.11--rc1%20(build%2013)-475569?style=for-the-badge)](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.11-rc1)
 [![Android CI](https://img.shields.io/github/actions/workflow/status/Adrian463588/android-stress-detection/android-ci.yml?branch=main&style=for-the-badge&label=Android%20CI)](https://github.com/Adrian463588/android-stress-detection/actions/workflows/android-ci.yml)
 [![Platform Android & Wear OS](https://img.shields.io/badge/Platform-Android%208.0%2B%20%26%20Wear%20OS%203.0%2B-334155?style=for-the-badge)](#system-requirements--build)
 [![License Non-Commercial Research](https://img.shields.io/badge/License-Non--Commercial%20Research-B45309?style=for-the-badge)](LICENSE)
@@ -19,31 +19,31 @@ Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-mi
 
 ## Quick Download & Install
 
-> **Release status:** [`android-v0.1.11-rc1`](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.11-rc1) (`versionCode 13`, [release notes](docs/releases/android-v0.1.11-rc1.md)) adds the **Home Screen Widget Suite** (Stress & Biometrics Status Widget with weekly/monthly toggle & Galaxy Watch skin temperature + AI Counselor & REBT/CBT Reminder Widget) alongside Windows **Stress Detector Desktop** [`v0.1.2`](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2). `:app:ktlintCheck`, `:shared:ktlintCheck`, `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,028/1,028`), `:app:lintProductionDebug`, R8 release APK, physical **POCO X7 Pro** (`2412DPC0AG`, Android 16) `connectedProductionDebugAndroidTest` (`13/13`), and live widget deep-link launches (`0` crashes) all pass; **Samsung Galaxy Watch5 Pro** (`SM-R920`) runs Wear OS `0.1.2-rc1`, and paired multi-hour Watch5 Pro soak runs remain `BLOCKED`.
+> **Release status:** [`android-v0.1.12-rc1`](https://github.com/Adrian463588/android-stress-detection/releases/tag/android-v0.1.12-rc1) (`versionCode 14`, [release notes](docs/releases/android-v0.1.12-rc1.md)) refines Material 3 typography hierarchy, `Ringkasan hari` 2-tier KPI cards, empty states, and single-row `SingleChoiceSegmentedButtonRow` filters in **Tren PRV Terbanding** alongside the **Home Screen Widget Suite** and Windows **Stress Detector Desktop** [`v0.1.2`](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2). `:app:ktlintCheck`, `:shared:ktlintCheck`, `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,028/1,028`), `:app:lintProductionDebug`, R8 release APK, physical **POCO X7 Pro** (`2412DPC0AG`, Android 16) `connectedProductionDebugAndroidTest` (`14/14`), and live `1.0x`/`1.3x` font-scale screenshot checks all pass; **Samsung Galaxy Watch5 Pro** (`SM-R920`) runs Wear OS `0.1.2-rc1`, and paired multi-hour Watch5 Pro soak runs remain `BLOCKED`.
 
 <div align="center">
 
 <p>
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.11-rc1/stress-detector-android-v0.1.11-rc1.apk">
-    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.11--rc1)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (v0.1.11-rc1)" />
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.12-rc1/stress-detector-android-v0.1.12-rc1.apk">
+    <img src="https://img.shields.io/badge/Download-Android%20APK%20(v0.1.12--rc1)-166534?style=for-the-badge&logo=android&logoColor=white" alt="Download Android APK (v0.1.12-rc1)" />
   </a>
   &nbsp;
-  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.11-rc1/stress-detector-wear-v0.1.2-rc1.apk">
+  <a href="https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.12-rc1/stress-detector-wear-v0.1.2-rc1.apk">
     <img src="https://img.shields.io/badge/Download-Galaxy%20Watch%20APK%20(v0.1.2--rc1)-166534?style=for-the-badge&logo=wearos&logoColor=white" alt="Download Galaxy Watch APK (v0.1.2-rc1)" />
   </a>
 </p>
 
-[All Releases](https://github.com/Adrian463588/android-stress-detection/releases) · [v0.1.11-rc1 Release Notes](docs/releases/android-v0.1.11-rc1.md) · [SHA-256 Checksums](docs/releases/SHA256SUMS-v0.1.11-rc1.txt) · [Desktop Workstation v0.1.2](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
+[All Releases](https://github.com/Adrian463588/android-stress-detection/releases) · [v0.1.12-rc1 Release Notes](docs/releases/android-v0.1.12-rc1.md) · [SHA-256 Checksums](docs/releases/SHA256SUMS-v0.1.12-rc1.txt) · [Desktop Workstation v0.1.2](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2) · [Third-Party Notices](THIRD_PARTY_NOTICES.md)
 
 </div>
 
 ### Install in 3 Steps
 
-1. **Install the Phone APK (`Android 8.0+`):** Download [`stress-detector-android-v0.1.11-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.11-rc1/stress-detector-android-v0.1.11-rc1.apk) directly on your device (allow *Install unknown apps*), or install via ADB preserving existing local sessions:
+1. **Install the Phone APK (`Android 8.0+`):** Download [`stress-detector-android-v0.1.12-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.12-rc1/stress-detector-android-v0.1.12-rc1.apk) directly on your device (allow *Install unknown apps*), or install via ADB preserving existing local sessions:
    ```powershell
-   adb install -r -d stress-detector-android-v0.1.11-rc1.apk
+   adb install -r -d stress-detector-android-v0.1.12-rc1.apk
    ```
-2. **Optional — Install the Galaxy Watch APK (`Wear OS 3.0+`):** For live PPG, PRV, and continuous skin temperature, install [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.11-rc1/stress-detector-wear-v0.1.2-rc1.apk) on your Galaxy Watch and grant body-sensor permissions (`BODY_SENSORS`, `READ_HEART_RATE`, `READ_SKIN_TEMPERATURE`):
+2. **Optional — Install the Galaxy Watch APK (`Wear OS 3.0+`):** For live PPG, PRV, and continuous skin temperature, install [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/android-v0.1.12-rc1/stress-detector-wear-v0.1.2-rc1.apk) on your Galaxy Watch and grant body-sensor permissions (`BODY_SENSORS`, `READ_HEART_RATE`, `READ_SKIN_TEMPERATURE`):
    ```powershell
    adb -s <watch-serial-or-ip> install -r -d stress-detector-wear-v0.1.2-rc1.apk
    ```
@@ -53,8 +53,8 @@ Offline Android & Galaxy Watch companion for **Stress Detector**, combining 5-mi
 
 | Component | Version (`versionCode`) | Minimum SDK | Verified Hardware | Status |
 |---|---|---|---|---|
-| Phone Android (`com.stressdetector`) | `0.1.11-rc1` (`13`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (`2412DPC0AG`, Android 16 / API 36), Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Pre-release (`1,028` app + `45` shared JVM · `ktlintCheck` · `lint` · R8 APK · `13/13` POCO `androidTest` · live deep-links; paired Watch5 Pro soak `BLOCKED`) |
-| Phone Android Baseline (`com.stressdetector`) | `0.1.10-rc1` (`12`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (`2412DPC0AG`, Android 16) | Prior pre-release (`25/25`, `1` skipped `androidTest`) |
+| Phone Android (`com.stressdetector`) | `0.1.12-rc1` (`14`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (`2412DPC0AG`, Android 16 / API 36), Samsung Galaxy S20 Ultra (`SM-G988B`, Android 13) | Pre-release (`1,028` app + `45` shared JVM · `ktlintCheck` · `lint` · R8 APK · `14/14` POCO `androidTest` · `1.0x`/`1.3x` live visual pass; paired Watch5 Pro soak `BLOCKED`) |
+| Phone Android Baseline (`com.stressdetector`) | `0.1.11-rc1` (`13`) | Android 8.0 Oreo (API 26) | POCO X7 Pro (`2412DPC0AG`, Android 16) | Prior pre-release (`13/13` `androidTest` + Home Screen Widget Suite) |
 | Galaxy Watch (`com.stressdetector`) | `0.1.2-rc1` (`3`) | Wear OS / Android 9.0 (API 28) | Samsung Galaxy Watch5 Pro (`SM-R920`, Wear OS 6) | Verified live PPG, HR, PRV & continuous skin temp |
 | Windows Desktop (`Stress Detector`) | `0.1.2` | Windows 10/11 x64 | Workstation x64 | Signed-off via [`HRVSkripsi/stress-detector`](https://github.com/HRVSkripsi/stress-detector/releases/tag/v0.1.2) (`44/44` Rust · `4/4` Playwright · live EXE & NSIS verified) |
 
@@ -157,6 +157,7 @@ python scripts/test_publication_safety.py
 
 ## Verification, Limitations & License
 
+- **Verified (`v0.1.12-rc1`, build `14`):** `:app:ktlintCheck`, `:shared:ktlintCheck`, `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,028/1,028`), `:app:lintProductionDebug`, R8 release APK ([`SHA256SUMS-v0.1.12-rc1.txt`](docs/releases/SHA256SUMS-v0.1.12-rc1.txt)), physical POCO X7 Pro `connectedProductionDebugAndroidTest` (`14/14`), and live `1.0x`/`1.3x` font-scale screenshot verification. See [`android-v0.1.12-rc1.md`](docs/releases/android-v0.1.12-rc1.md).
 - **Verified (`v0.1.11-rc1`, build `13`):** `:app:ktlintCheck`, `:shared:ktlintCheck`, `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,028/1,028`), `:app:lintProductionDebug`, R8 release APK ([`SHA256SUMS-v0.1.11-rc1.txt`](docs/releases/SHA256SUMS-v0.1.11-rc1.txt)), physical POCO X7 Pro `connectedProductionDebugAndroidTest` (`13/13`), and live widget deep-link launches (`0` fatal crashes). See [`android-v0.1.11-rc1.md`](docs/releases/android-v0.1.11-rc1.md).
 - **Verified (`v0.1.10-rc1`, build `12`):** Built `:app:assembleProductionDebug` (`384,301,051` B) & R8 `:app:assembleProductionRelease` (`354,704,441` B, [`SHA256SUMS-v0.1.10-rc1.txt`](docs/releases/SHA256SUMS-v0.1.10-rc1.txt)), installed fresh debug APK (`adb install -r -d`) onto physical **POCO X7 Pro** (`2412DPC0AG`, Android 16 / API 36) with `0` crashes (`Thermal Status: 0`, `32.7 °C` skin/battery, `311,589 KB` PSS), passed `:app:connectedProductionDebugAndroidTest` (`25` passed, `1` skipped interactive SAF picker, `0` failed) and `:app:ktlintCheck :shared:ktlintCheck`, and verified **Samsung Galaxy Watch5 Pro** (`SM-R920`) on Wear OS `0.1.2-rc1`. See [`android-v0.1.10-rc1.md`](docs/releases/android-v0.1.10-rc1.md).
 - **Verified (`v0.1.9-rc2`):** `1,129 / 1,129` JVM unit tests PASS (`:shared` 45, `:inference` 34, `:wear` 36, `:app` 1,014), Android Lint PASS, R8 release APKs verified ([`SHA256SUMS-v0.1.9-rc2.txt`](docs/releases/SHA256SUMS-v0.1.9-rc2.txt)), `33 / 33` physical Galaxy S20 Ultra (`SM-G988B`, Android 13) instrumentation tests PASS (`64.675 s`; CPU `P50 83.76 ms` / `P95 131.17 ms` / `11.05 fps` / `PSS +57,993 KB` / thermal `0`; GPU `P50 91.24 ms` / `P95 111.20 ms` / `10.98 fps` / thermal `0`), with `Active Camera Clients: []` and `0` raw stored media files. See [`android-v0.1.9-rc2.md`](docs/releases/android-v0.1.9-rc2.md).
