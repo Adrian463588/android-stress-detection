@@ -15,7 +15,10 @@ class AiReminderSystemReceiver : BroadcastReceiver() {
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                AppLocator.aiReminderScheduler(context.applicationContext).reconcile()
+                val appContext = context.applicationContext
+                AppLocator.aiReminderScheduler(appContext).reconcile()
+                AppLocator.therapyReminderScheduler(appContext).reconcile()
+                com.stressdetector.mobile.widget.WidgetRefreshCoordinator.requestRefresh(appContext)
             } finally {
                 pendingResult.finish()
             }

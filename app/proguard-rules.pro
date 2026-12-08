@@ -114,6 +114,7 @@
 -keep class com.google.android.gms.wearable.** { *; }
 -dontwarn com.google.android.gms.wearable.**
 -keep class androidx.work.** { *; }
+-keep class com.stressdetector.mobile.widget.** { *; }
 
 # PDFBox Android optional decoders
 -dontwarn com.gemalto.jp2.**

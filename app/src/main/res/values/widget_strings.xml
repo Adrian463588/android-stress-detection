@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_stress_status_label">Stress &amp; Biometrik</string>
+    <string name="widget_stress_status_description">Status stres terkini, ringkasan mingguan/bulanan, dan suhu kulit Galaxy Watch.</string>
+    <string name="widget_counselor_companion_label">AI+ &amp; Pengingat REBT/CBT</string>
+    <string name="widget_counselor_companion_description">Akses cepat konselor AI lokal dan jadwal latihan terapi REBT/CBT harian.</string>
+    <string name="widget_cd_toggle_period">Ganti periode mingguan atau bulanan</string>
+    <string name="widget_cd_refresh_widget">Segarkan data widget dan Galaxy Watch</string>
+    <string name="widget_cd_open_ai_counselor">Buka konselor AI</string>
+    <string name="widget_cd_complete_therapy">Tandai sesi latihan selesai</string>
+</resources>

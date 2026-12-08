@@ -55,7 +55,20 @@ class StressDetectorApplication : Application() {
             setShowBadge(true)
         }
         manager.createNotificationChannel(aiReminderChannel)
+
+        val therapyReminderChannel = NotificationChannel(
+            com.stressdetector.mobile.widget.THERAPY_REMINDER_CHANNEL_ID,
+            "REBT & CBT Therapy Reminder",
+            NotificationManager.IMPORTANCE_DEFAULT
+        ).apply {
+            description = "Pengingat sesi latihan REBT/CBT harian lokal"
+            setLockscreenVisibility(Notification.VISIBILITY_PRIVATE)
+            setShowBadge(true)
+        }
+        manager.createNotificationChannel(therapyReminderChannel)
+
         manager.cancel(com.stressdetector.mobile.service.UnifiedSessionService.NOTIFICATION_ID)
         AppLocator.userBackupService(this).startAutoBackup()
+        com.stressdetector.mobile.widget.WidgetRefreshCoordinator.ensurePeriodicSync(this)
     }
 }

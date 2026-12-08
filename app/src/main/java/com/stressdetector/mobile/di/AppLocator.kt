@@ -495,10 +495,45 @@ object AppLocator {
                 stressHistorySettings = stressHistoryContextSettings(context),
                 notificationPermissionGranted = {
                     aiReminderNotificationPublisher(context).isPermissionGranted()
+                },
+                onRemindersChanged = {
+                    com.stressdetector.mobile.widget.WidgetRefreshCoordinator.requestRefresh(context.applicationContext)
                 }
             )
         ).also { aiReminderCoordinatorInstance = it }
     }
+
+    @Volatile private var widgetPreferencesStoreInstance: com.stressdetector.mobile.widget.WidgetPreferencesStore? = null
+    fun widgetPreferencesStore(context: Context): com.stressdetector.mobile.widget.WidgetPreferencesStore =
+        widgetPreferencesStoreInstance ?: synchronized(this) {
+            widgetPreferencesStoreInstance
+                ?: com.stressdetector.mobile.widget.WidgetPreferencesStore(context.applicationContext)
+                    .also { widgetPreferencesStoreInstance = it }
+        }
+
+    @Volatile private var therapyReminderStoreInstance: com.stressdetector.mobile.widget.TherapyReminderStore? = null
+    fun therapyReminderStore(context: Context): com.stressdetector.mobile.widget.TherapyReminderStore =
+        therapyReminderStoreInstance ?: synchronized(this) {
+            therapyReminderStoreInstance
+                ?: com.stressdetector.mobile.widget.TherapyReminderStore(context.applicationContext)
+                    .also { therapyReminderStoreInstance = it }
+        }
+
+    @Volatile private var therapyReminderSchedulerInstance: com.stressdetector.mobile.widget.TherapyReminderScheduler? = null
+    fun therapyReminderScheduler(context: Context): com.stressdetector.mobile.widget.TherapyReminderScheduler =
+        therapyReminderSchedulerInstance ?: synchronized(this) {
+            therapyReminderSchedulerInstance
+                ?: com.stressdetector.mobile.widget.TherapyReminderScheduler(context.applicationContext)
+                    .also { therapyReminderSchedulerInstance = it }
+        }
+
+    @Volatile private var widgetSnapshotLoaderInstance: com.stressdetector.mobile.widget.WidgetSnapshotLoader? = null
+    fun widgetSnapshotLoader(context: Context): com.stressdetector.mobile.widget.WidgetSnapshotLoader =
+        widgetSnapshotLoaderInstance ?: synchronized(this) {
+            widgetSnapshotLoaderInstance
+                ?: com.stressdetector.mobile.widget.WidgetSnapshotLoader(context.applicationContext)
+                    .also { widgetSnapshotLoaderInstance = it }
+        }
 
     @Volatile private var modelManagerInstance: com.stressdetector.mobile.ml.llm.ModelManager? = null
     fun modelManager(context: Context): com.stressdetector.mobile.ml.llm.ModelManager = modelManagerInstance ?: synchronized(this) {

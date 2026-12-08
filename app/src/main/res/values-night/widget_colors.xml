@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_surface">#FF151F29</color>
+    <color name="widget_surface_inner">#FF101924</color>
+    <color name="widget_chip_bg">#FF1E2C3A</color>
+    <color name="widget_border">#FF2A3B4C</color>
+    <color name="widget_primary">#FF52CFB7</color>
+    <color name="widget_on_primary">#FF062620</color>
+    <color name="widget_primary_container">#FF173F3A</color>
+    <color name="widget_on_primary_container">#FFA9EFE0</color>
+    <color name="widget_text_primary">#FFEDF2F5</color>
+    <color name="widget_text_secondary">#FF9FB0BC</color>
+    <color name="widget_status_normal_bg">#FF173F3A</color>
+    <color name="widget_status_normal_fg">#FFA9EFE0</color>
+    <color name="widget_status_stress_bg">#FF3F1D22</color>
+    <color name="widget_status_stress_fg">#FFFCA5A5</color>
+    <color name="widget_status_neutral_bg">#FF1E2C3A</color>
+    <color name="widget_status_neutral_fg">#FF9FB0BC</color>
+    <color name="widget_accent_thermal">#FFE0A83E</color>
+</resources>

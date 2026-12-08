@@ -85,5 +85,29 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".widget.StressStatusWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_stress_status_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_stress_status_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CounselorCompanionWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_counselor_companion_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_counselor_companion_info" />
+        </receiver>
     </application>
 </manifest>

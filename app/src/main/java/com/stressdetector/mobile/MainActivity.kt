@@ -148,6 +148,8 @@ private const val TREND_BAR_EMPTY_HEIGHT_DP = 3
 
 class MainActivity : ComponentActivity() {
     private val reminderIntentId = MutableStateFlow<String?>(null)
+    private val pendingCounselorPrompt = MutableStateFlow<String?>(null)
+    private val pendingDestinationAction = MutableStateFlow<String?>(null)
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     @Suppress("LongMethod")
@@ -190,6 +192,8 @@ class MainActivity : ComponentActivity() {
                     var permissionRequestAttempted by remember { mutableStateOf(false) }
                     var pendingReminderEnable by remember { mutableStateOf(false) }
                     val incomingReminderId by reminderIntentId.collectAsState()
+                    val incomingCounselorPrompt by pendingCounselorPrompt.collectAsState()
+                    val incomingDestinationAction by pendingDestinationAction.collectAsState()
 
                     val permissionLauncher = rememberLauncherForActivityResult(
                         ActivityResultContracts.RequestMultiplePermissions()
@@ -293,7 +297,11 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         reminderIntentId = incomingReminderId,
-                        onReminderIntentConsumed = { reminderIntentId.value = null }
+                        onReminderIntentConsumed = { reminderIntentId.value = null },
+                        incomingCounselorPrompt = incomingCounselorPrompt,
+                        onCounselorPromptConsumed = { pendingCounselorPrompt.value = null },
+                        incomingDestinationAction = incomingDestinationAction,
+                        onDestinationActionConsumed = { pendingDestinationAction.value = null }
                     )
                 }
             }
@@ -307,8 +315,18 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleReminderIntent(intent: Intent?) {
-        if (intent?.action == ACTION_OPEN_AI_PLUS) {
-            reminderIntentId.value = intent.getStringExtra(EXTRA_REMINDER_ID)?.takeIf(String::isNotBlank)
+        when (intent?.action) {
+            ACTION_OPEN_AI_PLUS -> {
+                reminderIntentId.value = intent.getStringExtra(EXTRA_REMINDER_ID)?.takeIf(String::isNotBlank)
+            }
+            ACTION_OPEN_AI_COUNSELOR_PROMPT -> {
+                val prompt = intent.getStringExtra(EXTRA_COUNSELOR_PROMPT)?.takeIf(String::isNotBlank)
+                pendingCounselorPrompt.value = prompt
+                pendingDestinationAction.value = ACTION_OPEN_AI_COUNSELOR_PROMPT
+            }
+            ACTION_OPEN_STRESS_HISTORY -> {
+                pendingDestinationAction.value = ACTION_OPEN_STRESS_HISTORY
+            }
         }
     }
 
@@ -343,7 +361,11 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val ACTION_OPEN_AI_PLUS = "com.stressdetector.mobile.action.OPEN_AI_PLUS"
+        const val ACTION_OPEN_AI_COUNSELOR_PROMPT = "com.stressdetector.mobile.action.OPEN_AI_COUNSELOR_PROMPT"
+        const val ACTION_OPEN_STRESS_HISTORY = "com.stressdetector.mobile.action.OPEN_STRESS_HISTORY"
         const val EXTRA_REMINDER_ID = "com.stressdetector.mobile.extra.REMINDER_ID"
+        const val EXTRA_COUNSELOR_PROMPT = "com.stressdetector.mobile.extra.COUNSELOR_PROMPT"
+        const val EXTRA_THERAPY_REMINDER_ID = "com.stressdetector.mobile.extra.THERAPY_REMINDER_ID"
     }
 }
 
@@ -376,7 +398,11 @@ private fun StressDetectorApp(
     onOpenSettings: () -> Unit,
     onRequestNotificationPermission: () -> Unit,
     reminderIntentId: String?,
-    onReminderIntentConsumed: () -> Unit
+    onReminderIntentConsumed: () -> Unit,
+    incomingCounselorPrompt: String?,
+    onCounselorPromptConsumed: () -> Unit,
+    incomingDestinationAction: String?,
+    onDestinationActionConsumed: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val verbatimState by unifiedSessionViewModel.uiState.collectAsState()
@@ -444,6 +470,19 @@ private fun StressDetectorApp(
             aiReminderViewModel.markOpened(id)
             navigateToRoot(Screen.Chat)
             onReminderIntentConsumed()
+        }
+    }
+
+    LaunchedEffect(incomingDestinationAction) {
+        when (incomingDestinationAction) {
+            MainActivity.ACTION_OPEN_AI_COUNSELOR_PROMPT -> {
+                navigateToRoot(Screen.Chat)
+                onDestinationActionConsumed()
+            }
+            MainActivity.ACTION_OPEN_STRESS_HISTORY -> {
+                navigateToRoot(Screen.History)
+                onDestinationActionConsumed()
+            }
         }
     }
 
@@ -618,6 +657,8 @@ private fun StressDetectorApp(
                                         AiCounselorScreen(
                                             viewModel = counselorViewModel,
                                             aiReminderViewModel = aiReminderViewModel,
+                                            pendingPrompt = incomingCounselorPrompt,
+                                            onPendingPromptConsumed = onCounselorPromptConsumed,
                                             navigation = CounselorNavigation(
                                                 windowSizeClass = windowSizeClass,
                                                 onNavigateToLibrary = {

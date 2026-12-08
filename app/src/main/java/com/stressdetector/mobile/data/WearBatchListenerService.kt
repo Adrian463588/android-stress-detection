@@ -116,6 +116,18 @@ class WearBatchListenerService : WearableListenerService() {
                         )
                         if (accepted) {
                             AppLocator.wearConnectionRepository.markStreamingEvidence(messageEvent.sourceNodeId)
+                            tempBatch.readings
+                                .asReversed()
+                                .firstOrNull { it.isValid && it.skinTemperatureC != null }
+                                ?.let { reading ->
+                                    val tempC = reading.skinTemperatureC ?: return@let
+                                    val ts = reading.sensorTimestampEpochMillis.takeIf { it > 0L }
+                                        ?: System.currentTimeMillis()
+                                    AppLocator.widgetPreferencesStore(applicationContext)
+                                        .saveLiveTemperature(tempC, ts, reading.source)
+                                    com.stressdetector.mobile.widget.WidgetRefreshCoordinator
+                                        .requestRefresh(applicationContext)
+                                }
                         }
                     }
                 }

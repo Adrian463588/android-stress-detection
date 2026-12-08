@@ -6,6 +6,7 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,6 +23,8 @@ import com.stressdetector.mobile.ui.viewmodels.UiChatSession
 internal fun AiCounselorScreen(
     viewModel: CounselorViewModel,
     aiReminderViewModel: AiReminderViewModel? = null,
+    pendingPrompt: String? = null,
+    onPendingPromptConsumed: () -> Unit = {},
     navigation: CounselorNavigation
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycleCompat()
@@ -32,6 +35,11 @@ internal fun AiCounselorScreen(
         observed
     }
     var inputText by rememberSaveable(state.activeChatSessionId) { mutableStateOf("") }
+    LaunchedEffect(pendingPrompt) {
+        val prompt = pendingPrompt?.takeIf(String::isNotBlank) ?: return@LaunchedEffect
+        inputText = prompt
+        onPendingPromptConsumed()
+    }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var showTechnicalDetails by remember { mutableStateOf(false) }
     var sessionPendingDelete by remember { mutableStateOf<UiChatSession?>(null) }
