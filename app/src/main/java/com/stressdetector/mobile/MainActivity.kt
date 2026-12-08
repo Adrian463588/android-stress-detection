@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -76,7 +77,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -96,10 +96,10 @@ import com.stressdetector.mobile.ui.AppBottomNavigation
 import com.stressdetector.mobile.ui.AppSpacing
 import com.stressdetector.mobile.ui.DualPpgChartSection
 import com.stressdetector.mobile.ui.LocalAppMotion
-import com.stressdetector.mobile.ui.MetricRow
 import com.stressdetector.mobile.ui.MonitoringScreen
 import com.stressdetector.mobile.ui.PremiumCard
 import com.stressdetector.mobile.ui.Screen
+import com.stressdetector.mobile.ui.StatusDot
 import com.stressdetector.mobile.ui.StressDetectorTheme
 import com.stressdetector.mobile.ui.clinicalColors
 import com.stressdetector.mobile.ui.home.HomeEvent
@@ -975,8 +975,8 @@ private fun reportTab(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = horizontalPadding, vertical = AppSpacing.Medium),
+        verticalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
     ) {
         item { reportHeader() }
         item { selectedDaySummaryCard(state) }
@@ -991,7 +991,7 @@ private fun reportTab(
 
 @Composable
 private fun reportHeader() {
-    Column(modifier = Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier = Modifier.padding(bottom = AppSpacing.Micro), verticalArrangement = Arrangement.spacedBy(AppSpacing.Micro)) {
         Text(
             text = "Riwayat",
             style = MaterialTheme.typography.headlineSmall,
@@ -1007,45 +1007,137 @@ private fun reportHeader() {
 
 @Composable
 private fun selectedDaySummaryCard(state: MobileUiState) {
+    val summary = state.selectedDaySummary
+    val clinical = MaterialTheme.clinicalColors
+    val ratioPct = "%.0f".format(summary.stressRate * 100)
     PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "Ringkasan hari",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    text = "Ringkasan hari",
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Text(
-                    formatDate(state.selectedReportDateMillis),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = formatDate(state.selectedReportDateMillis),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
+            ) {
+                SummaryPrimaryKpi(
+                    label = "Total sesi",
+                    value = "${summary.total}",
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryPrimaryKpi(
+                    label = "Rasio stres",
+                    value = "$ratioPct%",
+                    valueColor = if (summary.stressCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
                 )
             }
-            MetricRow("Total sesi", "${state.selectedDaySummary.total}")
-            MetricRow("Stres", "${state.selectedDaySummary.stressCount}")
-            MetricRow("Normal", "${state.selectedDaySummary.normalCount}")
-            MetricRow("Rasio stres", "${"%.0f".format(state.selectedDaySummary.stressRate * 100)}%")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.Medium)
+            ) {
+                SummaryBreakdownItem(
+                    label = "Stres",
+                    value = "${summary.stressCount}",
+                    dotColor = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f)
+                )
+                SummaryBreakdownItem(
+                    label = "Normal",
+                    value = "${summary.normalCount}",
+                    dotColor = clinical.physiological,
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
+    }
+}
+
+@Composable
+private fun SummaryPrimaryKpi(label: String, value: String, valueColor: Color, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall.tabular(),
+            color = valueColor
+        )
+    }
+}
+
+@Composable
+private fun SummaryBreakdownItem(label: String, value: String, dotColor: Color, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        StatusDot(color = dotColor, size = 8.dp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleMedium.tabular(),
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
 @Composable
 private fun weeklyTrendCard(state: MobileUiState) {
     val maxTotal = state.weeklyTrend.maxOfOrNull { it.total }?.coerceAtLeast(1) ?: 1
+    val allEmpty = state.weeklyTrend.isEmpty() || state.weeklyTrend.all { it.total == 0 }
+    val barAreaHeight = if (allEmpty) 12 else HISTORY_TREND_BAR_MAX_HEIGHT_DP
     PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                "Tren mingguan",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Tren mingguan",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = "7 hari terakhir",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
             if (state.weeklyTrend.isEmpty()) {
                 Text(
-                    "Belum ada data mingguan.",
+                    text = "Belum ada data mingguan.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1061,9 +1153,17 @@ private fun weeklyTrendCard(state: MobileUiState) {
                             total = item.total,
                             stressCount = item.stressCount,
                             maxTotal = maxTotal,
+                            barAreaHeightDp = barAreaHeight,
                             modifier = Modifier.weight(1f)
                         )
                     }
+                }
+                if (allEmpty) {
+                    Text(
+                        text = "Belum ada sesi terukur dalam 7 hari terakhir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
         }
@@ -1071,7 +1171,14 @@ private fun weeklyTrendCard(state: MobileUiState) {
 }
 
 @Composable
-private fun WeeklyTrendDayBar(dayLabel: String, total: Int, stressCount: Int, maxTotal: Int, modifier: Modifier = Modifier) {
+private fun WeeklyTrendDayBar(
+    dayLabel: String,
+    total: Int,
+    stressCount: Int,
+    maxTotal: Int,
+    barAreaHeightDp: Int = HISTORY_TREND_BAR_MAX_HEIGHT_DP,
+    modifier: Modifier = Modifier
+) {
     val clinical = MaterialTheme.clinicalColors
     val ratio = total.toFloat() / maxTotal.toFloat()
     val normalCount = (total - stressCount).coerceAtLeast(0)
@@ -1084,7 +1191,7 @@ private fun WeeklyTrendDayBar(dayLabel: String, total: Int, stressCount: Int, ma
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(HISTORY_TREND_BAR_MAX_HEIGHT_DP.dp),
+                .height(barAreaHeightDp.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             Box(
@@ -1092,13 +1199,13 @@ private fun WeeklyTrendDayBar(dayLabel: String, total: Int, stressCount: Int, ma
                     .fillMaxWidth(TREND_BAR_WIDTH_FRACTION)
                     .height(
                         if (total > 0) {
-                            (HISTORY_TREND_BAR_MAX_HEIGHT_DP * ratio).coerceAtLeast(TREND_BAR_MIN_HEIGHT_DP).dp
+                            (barAreaHeightDp * ratio).coerceAtLeast(TREND_BAR_MIN_HEIGHT_DP).dp
                         } else {
                             TREND_BAR_EMPTY_HEIGHT_DP.dp
                         }
                     )
                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                    .background(if (total > 0) barColor else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(if (total > 0) barColor else MaterialTheme.colorScheme.outlineVariant)
             )
         }
         Text(
@@ -1117,19 +1224,39 @@ private fun WeeklyTrendDayBar(dayLabel: String, total: Int, stressCount: Int, ma
 
 @Composable
 private fun sessionHistoryCard(state: MobileUiState, onSessionSelected: (String) -> Unit) {
+    val clinical = MaterialTheme.clinicalColors
     PremiumCard {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                "Daftar sesi",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            if (state.selectedDayHistory.isEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.Small)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    "Belum ada sesi pada tanggal ini.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall
+                    text = "Daftar sesi",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
+                Text(
+                    text = "${state.selectedDayHistory.size} sesi",
+                    style = MaterialTheme.typography.labelSmall.tabular(),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (state.selectedDayHistory.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium)
+                        .background(clinical.surfaceSubtle)
+                        .padding(AppSpacing.Small)
+                ) {
+                    Text(
+                        text = "Belum ada sesi PPG pada tanggal ini. Pilih tanggal lain di kalender.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
             } else {
                 state.selectedDayHistory.forEach { session ->
                     HistoryRow(session = session, onClick = { onSessionSelected(session.sessionId) })

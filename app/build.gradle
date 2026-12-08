@@ -23,8 +23,8 @@ android {
         applicationId "com.stressdetector"
         minSdk 26
         targetSdk 34
-        versionCode 13
-        versionName "0.1.11-rc1"
+        versionCode 14
+        versionName "0.1.12-rc1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField "boolean", "VERBATIM_VISUAL_AVAILABLE", providers.gradleProperty("verbatimVisualAvailable").orElse("false").get()
         manifestPlaceholders = [appLabel: "Stress Detector"]

@@ -1,0 +1,2 @@
+4a563628e0e3270d97997b094e52c088ecea5940a2a7a863dfb1980705059274  stress-detector-android-v0.1.12-rc1.apk
+58b1868015d720f47ed4f86a333cab910e05af530c7e840ce591f7f2c12a6cdc  stress-detector-wear-v0.1.2-rc1.apk

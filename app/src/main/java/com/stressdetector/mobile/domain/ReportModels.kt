@@ -13,10 +13,10 @@ data class DailySummary(val total: Int, val stressCount: Int, val normalCount: I
 
 data class WeeklyTrendItem(val dayLabel: String, val total: Int, val stressCount: Int)
 
-enum class PrvHistoryFilter(val label: String) {
-    ALL("Semua"),
-    FIVE_MIN("Sesi 5 Menit"),
-    RESTING_BASELINE("Baseline Istirahat")
+enum class PrvHistoryFilter(val label: String, val shortLabel: String) {
+    ALL("Semua", "Semua"),
+    FIVE_MIN("Sesi 5 Menit", "5 Menit"),
+    RESTING_BASELINE("Baseline Istirahat", "Baseline")
 }
 
 data class ComparablePrvSessionPoint(
