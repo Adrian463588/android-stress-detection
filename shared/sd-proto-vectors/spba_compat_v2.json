@@ -1,0 +1,50 @@
+{
+  "schema": "sd-spba-compat-vectors-v2",
+  "cipher": {
+    "magicAscii": "SPBA",
+    "version": 1,
+    "saltBytes": 16,
+    "nonceBytes": 12,
+    "tagBytes": 16,
+    "headerBytes": 37,
+    "chunkBytes": 65536,
+    "defaultIterations": 600000,
+    "maxIterations": 1000000,
+    "minPassphraseChars": 12,
+    "endFrame": -1
+  },
+  "archive": {
+    "manifestName": "manifest.json",
+    "formatVersionV2": 2,
+    "formatVersionV1": 1,
+    "databaseVersionV2": 27,
+    "legacyDatabaseVersion": 26,
+    "v2Tables": [
+      "stress_sessions",
+      "stress_session_reports",
+      "stress_window_evaluations",
+      "chat_sessions",
+      "chat_messages",
+      "verbatim_sessions",
+      "transcript_segments",
+      "psychology_codes",
+      "ai_analyses",
+      "live_sessions",
+      "realtime_inference_records",
+      "divergence_events",
+      "annotations",
+      "skin_temperature_samples",
+      "prv_analyses",
+      "visual_evidence",
+      "visual_reviews"
+    ],
+    "ndjsonRowLine": "[[\"n\"],[\"i\",\"42\"],[\"r\",\"3.25\"],[\"s\",\"hello world\"],[\"b\",\"AQID\"]]",
+    "expectedCells": {
+      "col0": null,
+      "col1Int": 42,
+      "col2Real": 3.25,
+      "col3Text": "hello world",
+      "col4BlobBase64": "AQID"
+    }
+  }
+}

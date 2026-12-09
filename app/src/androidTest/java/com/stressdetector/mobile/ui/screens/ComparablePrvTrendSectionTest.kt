@@ -53,12 +53,12 @@ class ComparablePrvTrendSectionTest {
             }
         }
 
-        composeRule.onNodeWithText("Tren PRV Terbanding").assertIsDisplayed()
+        composeRule.onNodeWithText("Tren Stres & Pemulihan").assertIsDisplayed()
         composeRule.onNodeWithText("0 sesi").assertIsDisplayed()
         composeRule.onNodeWithText("Semua").assertIsDisplayed()
         composeRule.onNodeWithText("5 Menit").assertIsDisplayed()
         composeRule.onNodeWithText("Baseline").assertIsDisplayed()
-        composeRule.onNodeWithText("Belum ada data PRV tervalidasi").assertIsDisplayed()
+        composeRule.onNodeWithText("Belum ada tren ketenangan").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Baseline Istirahat").performClick()
         assertEquals(PrvHistoryFilter.RESTING_BASELINE, selectedFilter)

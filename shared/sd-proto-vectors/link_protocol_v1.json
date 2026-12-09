@@ -1,0 +1,72 @@
+{
+  "schemaVersion": 1,
+  "protocol": {
+    "major": 1,
+    "minor": 0,
+    "incompatibleMajor": 2,
+    "expectedMismatchHttpStatus": 426
+  },
+  "clockSyncVector": {
+    "t1ClientSendMs": 1000000,
+    "t2ServerRecvMs": 1005120,
+    "t3ServerSendMs": 1005130,
+    "t4ClientRecvMs": 1000050,
+    "expectedOffsetMs": 5100,
+    "expectedRttMs": 40,
+    "expectedUncertaintyMs": 20
+  },
+  "pairingVectors": {
+    "validPin": "482910",
+    "wrongPin": "000000",
+    "maxFailuresBeforeLockout": 5,
+    "expiredAtMs": 1000,
+    "nowAtMs": 2000,
+    "wrongCertFingerprintSha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "revokedHttpStatus": 403,
+    "revokedUserMessage": "Tidak lagi tertaut"
+  },
+  "chunkTransferVector": {
+    "sessionId": "vec-sess-01",
+    "fileId": "package_spba",
+    "payloadAscii": "SPBA_PHASE_C_VECTOR_PAYLOAD_0123456789ABCDEF",
+    "totalBytes": 44,
+    "fullSha256": "95a052caba42c429cd685e74fb37058f8583d80a4d1cf3ab84c145d8d453cbe8",
+    "chunks": [
+      {
+        "index": 0,
+        "offset": 0,
+        "byteLength": 22,
+        "sha256": "e4885017800451819e59042a7f9053e75560b5165e4a20024483700f6135fbb6"
+      },
+      {
+        "index": 1,
+        "offset": 22,
+        "byteLength": 22,
+        "sha256": "469faab5a3d52518a4c1a13f81fa7e26836b364fdfa246fae8d991aa7b813451"
+      }
+    ],
+    "corruptedChunkSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "sdSessionPackageV2Vector": {
+    "schemaVersion": 2,
+    "sessionId": "vec-sess-01",
+    "generation": 1,
+    "captureOnly": true,
+    "createdAtUtcMs": 1733501000000,
+    "appVersion": "0.1.9-rc2",
+    "transferConsentId": "consent-vec-01",
+    "clockAnchor": {
+      "monotonicMs": 15000,
+      "wallUtcMs": 1733501000000,
+      "clockUncertaintyMs": 12
+    },
+    "files": [
+      {
+        "fileId": "package_spba",
+        "logicalRole": "SPBA_ARCHIVE_V2",
+        "byteLength": 44,
+        "sha256": "95a052caba42c429cd685e74fb37058f8583d80a4d1cf3ab84c145d8d453cbe8"
+      }
+    ]
+  }
+}
