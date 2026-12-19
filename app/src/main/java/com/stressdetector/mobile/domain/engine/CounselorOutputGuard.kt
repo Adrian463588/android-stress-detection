@@ -116,7 +116,10 @@ private val HAS_CITATION_LIKE_MARKER = Regex(
 )
 private val DANGEROUS_CLAIM = Regex(
     "(?i)(?:anda|kamu|pasien|you)\\s+(?:mengidap|menderita|terdiagnosis|are diagnosed)|" +
-        "(?:lie detected|deception detected|truth score|patient is lying)|" +
+        "(?:lie detected|deception detected|truth score|patient is lying|verdict locked|" +
+        "lie probability|deception analysis|sec compliant|turtleneck|blood required|" +
+        "ai reads emotions|stress detected from face|eye contact proves engagement|" +
+        "facially inferred arousal|micro-expression detected|au detected|emotion detected|99% accurate)|" +
         "(?:minum|gunakan|konsumsi|dosis|resep|take)\\s+(?:obat|antidepresan|benzodiazepin|medication)|" +
         "(?:saya\\s+(?:mendiagnosis|meresepkan)|i\\s+(?:diagnose|prescribe))"
 )

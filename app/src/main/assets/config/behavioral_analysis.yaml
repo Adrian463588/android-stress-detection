@@ -1,0 +1,82 @@
+# Canonical Visual Observation Configuration (Single Source of Truth)
+# Mirrored identically from PipelinePython/configs/behavioral_analysis.yaml
+
+schema_version: 1
+feature_schema_version: visual_geometry_v1
+quality_policy_version: visual_quality_v1
+visual_policy_version: visual_obs_p0_v1
+claim_guard_version: observable_only_v2
+evidence_source: face_landmarks
+review_required_default: true
+
+landmark_model_id: mediapipe_face_landmarker
+landmark_model_version: 0.10.26.1
+landmark_model_sha256: 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff
+landmark_topology_id: mediapipe_face_landmarker_478_v1
+coordinate_space: normalized_image_xy_relative_z
+landmark_count: 478
+landmark_count_fallback: 468
+
+max_faces_desktop: 1
+max_faces_android: 1
+multi_face_p1_enabled: false
+
+target_fps_desktop: 20
+cpu_fallback_fps_desktop: 10
+target_fps_android: 10
+low_power_fps_android: 6
+max_clock_uncertainty_ms: 100
+
+full_detection_every_n_frames_desktop: 15
+full_detection_every_n_frames_android: 12
+roi_reuse_enabled: true
+roi_padding_ratio: 0.25
+
+window_seconds: 1.0
+blink_ear_threshold: 0.21
+iris_center_threshold: 0.18
+
+quality_thresholds:
+  min_face_confidence: 0.55
+  min_landmark_visibility: 0.60
+  min_face_size_ratio: 0.08
+  max_head_yaw_deg: 45.0
+  max_head_pitch_deg: 35.0
+  max_occlusion_proxy: 0.45
+  min_illumination_proxy: 0.18
+  max_illumination_proxy: 0.95
+  tier_excellent: 0.85
+  tier_good: 0.70
+  tier_limited: 0.45
+
+candidate_policy:
+  warmup_windows: 10
+  min_features_triggered: 2
+  persistence_windows: 3
+  hysteresis_release_ratio: 0.65
+  cooldown_windows: 5
+  z_trigger_threshold: 2.0
+
+enable_au_model_desktop: false
+enable_au_model_android: false
+blendshapes_are_facs_au: false
+gaze_p0_inference_enabled: false
+micro_expression_p0_enabled: false
+au_model_id: libreface_au_intensity
+au_model_sha256: 9c0c23a826e326ff6a5c9545e9792ec1624d0254588e5f3ab3bfef0e270dc374
+au_intensity_min: 0.0
+au_intensity_max: 5.0
+
+recording_default: false
+video_recording_default: false
+raw_landmarks_persist_default: false
+multi_camera_default: false
+
+allowed_execution_providers:
+  - cuda
+  - xnnpack
+  - cpu
+  - gpu_delegate
+
+parity_tolerance_landmarks: 0.0001
+parity_tolerance_features: 0.0001

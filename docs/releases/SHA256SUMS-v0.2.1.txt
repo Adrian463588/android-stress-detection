@@ -1,0 +1,6 @@
+5b80c6dc6dbad24cb562b905a9778e73782b14bc842bc3498853ec558897b7d2  stress-detector-setup-0.2.1-x64.msi
+47a07001d9f014b8312dc77f9e14cf680680b1cdc4861f17de87e09ac35c4850  stress-detector-setup-0.2.1-x64.exe
+33f209dcda768b9f523e298129a9b9509cfb7d418d14f435b3c9b45fe42b2433  stress-detector-desktop-0.2.1-win-x64.exe
+99f342342bc63b05ed0764caebcec9484b7ac99aa1f790606a8af4bba8f02b14  stress-detector-android-v0.2.1.apk
+502ecdd4582ca637edf0e0e508363b54ea8fa91513459a11f834b41c793b787c  stress-detector-android-v0.2.1-debug.apk
+7a921df7746bab2643f74da9ea612d658e98340d7112662f8a01899232a437ba  stress-detector-wear-v0.1.2-rc1.apk
