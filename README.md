@@ -4,7 +4,7 @@
 
 # Stress Detector
 
-**Offline-first physiological, psychometric, and counseling decision-support platform unifying Galaxy Watch5 Pro, Android Companion, Home Screen Widgets, and Windows Desktop Workstation.**
+**Offline-first stress tracking, psychometric screening, and counseling review across Galaxy Watch5 Pro, Android, Home Screen Widgets, and Windows Desktop.**
 
 [![Release v0.2.1](https://img.shields.io/badge/release-v0.2.1-0D9488?style=for-the-badge)](docs/releases/v0.2.1.md)
 [![Windows Desktop](https://img.shields.io/badge/Windows-v0.2.1%20(MSI%2FNSIS%2FEXE)-1D4ED8?style=for-the-badge&logo=windows)](https://github.com/Adrian463588/android-stress-detection/releases/tag/v0.2.1)
@@ -30,8 +30,9 @@
 | **Android Phone (`minSdk 26`)** | Release APK | `0.2.1` (`16`) | R8-minified monitoring, Verbatim+, AI+, Widgets (`338.44 MB`) | [`stress-detector-android-v0.2.1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/v0.2.1/stress-detector-android-v0.2.1.apk) |
 | **Android Phone (`minSdk 26`)** | Debug APK | `0.2.1` (`16`) | Device QA and logcat inspection (`366.78 MB`) | [`stress-detector-android-v0.2.1-debug.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/v0.2.1/stress-detector-android-v0.2.1-debug.apk) |
 | **Galaxy Watch (`minSdk 28`)** | Wear OS APK | `0.1.2-rc1` (`3`) | Galaxy Watch4+ PPG, accel, and skin temperature (`1.82 MB`) | [`stress-detector-wear-v0.1.2-rc1.apk`](https://github.com/Adrian463588/android-stress-detection/releases/download/v0.2.1/stress-detector-wear-v0.1.2-rc1.apk) |
+| **Checksums** | SHA-256 manifest | `0.2.1` | Check file integrity before installing (`622 B`) | [`SHA256SUMS-v0.2.1.txt`](https://github.com/Adrian463588/android-stress-detection/releases/download/v0.2.1/SHA256SUMS-v0.2.1.txt) |
 
-> **Verification & Signing Note:** Verify SHA-256 digests against [`docs/releases/SHA256SUMS-v0.2.1.txt`](docs/releases/SHA256SUMS-v0.2.1.txt) before installing. Windows binaries are currently **unsigned** (SmartScreen prompts `More info -> Run anyway`). Release notes and build verification logs live in [`docs/releases/v0.2.1.md`](docs/releases/v0.2.1.md).
+> **Checksum & Signing Note:** Compare hashes against [`docs/releases/SHA256SUMS-v0.2.1.txt`](docs/releases/SHA256SUMS-v0.2.1.txt) before installing. Windows binaries are currently **unsigned** (SmartScreen shows `More info -> Run anyway`). Full release notes and test logs are in [`docs/releases/v0.2.1.md`](docs/releases/v0.2.1.md).
 
 <details>
 <summary>Install commands & SHA-256 checksum verification (Windows MSI/NSIS/EXE, Android, Galaxy Watch)</summary>
@@ -67,13 +68,13 @@ sha256sum -c docs/releases/SHA256SUMS-v0.2.1.txt --ignore-missing
 
 ---
 
-## Executive Project Overview & Product Hierarchy
+## Project Overview & Product Structure
 
-**Stress Detector** coordinates wearable biosignal acquisition, mobile psychological support, and encrypted clinical workstation review without cloud dependencies.
+**Stress Detector** pairs wearable biosignal recording with mobile reflection tools and an encrypted desktop review app. Everything runs locally on your device without cloud accounts.
 
-- **Product Boundary:** **Stress Detector** is the official product name across all three runtimes (`desktop`, `android`, `wear`). **Verbatim+** is a multimodal counseling workspace inside Stress Detector—not a separate application.
-- **Locked Clinical Protocol:** 5-minute watch recordings capture `300 s` of optical PPG, analyze the canonical `[30 s, 270 s)` core using `180 s` sliding windows (`10 s` stride), score independent `Green` and `IR` ONNX models (`Red` retained as diagnostic reference), and gate output by SQA quality tiers.
-- **Privacy by Architecture:** Telemetry stays inside encrypted SQLCipher 4 storage (`Room v27`), portable `.spba` v2 archives (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`), private-LAN TLS 1.3 links, and `127.0.0.1` loopback Ollama inference. Clinician notes and restricted psychometric answer keys never leak into research CSVs or AI prompts.
+- **Product Boundary:** **Stress Detector** is the product name across `desktop`, `android`, and `wear`. **Verbatim+** is a counseling workspace inside the app, not a separate product.
+- **Locked Clinical Protocol:** 5-minute watch recordings capture `300 s` of optical PPG, analyze the `[30 s, 270 s)` core using `180 s` sliding windows (`10 s` stride), run independent `Green` and `IR` ONNX models (`Red` stays as a diagnostic reference), and filter windows through SQA quality checks.
+- **How Data Stays Private:** Recordings and notes stay inside encrypted SQLCipher 4 storage (`Room v27`), portable `.spba` v2 archives (`PBKDF2-HMAC-SHA256` + `AES-256-GCM`), private-LAN TLS 1.3 links, and `127.0.0.1` loopback Ollama inference. Clinician notes and restricted psychometric answer keys never enter research CSVs or AI prompts.
 
 ```text
 Stress Detector Platform
@@ -96,9 +97,9 @@ Stress Detector Platform
 
 ---
 
-## Menu-by-Menu Visual Flow Walkthrough (`v0.2.0`)
+## Screen-by-Screen Guide
 
-### 1. Android Phone Companion (`POCO X7 Pro`, `versionCode 15`)
+### 1. Android Phone Companion (device captures `v0.2.0`; parity tests `v0.2.1`)
 
 | **1. Beranda** (Home) | **2. Riwayat** (History) | **3. Verbatim+** (Setup) |
 | :---: | :---: | :---: |
@@ -130,7 +131,7 @@ Synced Android sessions (via `.spba` v2 backup or TLS 1.3 private LAN link) open
 | **Step 3 — Verbatim+ Review** | <img src="docs/screenshots/v0.2.1/desktop/workstation-verbatim.png" alt="Desktop Verbatim+ Multimodal Review workspace" width="100%" /> | **Multimodal Arousal & Observable Visual Review:** Search or filter speakers (`CLIENT` / `CLINICIAN`) -> edit `cleanedText` while preserving immutable `rawText` -> filter synchronized arousal markers across **Physiological** (`+8.4 bpm`), **Sound / Acoustic** (`+7.6 dB`, `ZCR 14%`), and **Stress Model** (`78%` vs baseline `34%`) -> inspect observable-only visual geometry (`Visual Quality`, `Clock Alignment`, `Needs Human Review`, collapsible runtime/model provenance) -> record append-only clinician reviews (`save` / `undo`) -> export formula-safe CSV ZIP and HTML+PDF reports (`review` notes excluded unless opted in). |
 | **Step 4 — Assistive AI+ & KB** | <img src="docs/screenshots/v0.2.1/desktop/workstation-ai.png" alt="Desktop Assistive AI+ workspace" width="100%" /> | **Grounded Local Reflection:** Choose scope (`ParticipantSession` queries real SQLCipher session summaries; `RestrictedPsychometric` fails closed) -> insert CBT/REBT/WDEP/HRV reference cards from the 11-doc SQLCipher KB -> stream loopback Ollama (`127.0.0.1`) replies with instant cancel support. |
 | **Step 5 — System & Devices** | <img src="docs/screenshots/v0.2.1/desktop/workstation-system.png" alt="Desktop System and Devices workspace" width="100%" /> | **Companion Link & Integrity Audit:** Toggle default-off TLS 1.3 private LAN sync -> audit SHA-256 verification status across `10` vision/behavioral models (`7` ready offline, `3` gated for external research weights) -> download `stress-detector-diagnostics-redacted.json`. |
-| **Dark Mode & Command Palette** | <img src="docs/screenshots/v0.2.1/desktop/workstation-dark.png" alt="Desktop Dark Mode WCAG AA theme" width="100%" /> | **Accessible Work Env:** Toggle WCAG 2.2 AA Light/Dark Pastel Bento themes, switch workspaces rapidly with `Ctrl+K`, or lock the encrypted vault immediately via `Ctrl+L`. |
+| **Dark Mode & Command Palette** | <img src="docs/screenshots/v0.2.1/desktop/workstation-dark.png" alt="Desktop Dark Mode WCAG AA theme" width="100%" /> | **Accessible Work Env:** Toggle WCAG 2.2 AA Light/Dark Pastel Bento themes, jump between workspaces with `Ctrl+K`, or lock the encrypted vault right away with `Ctrl+L`. |
 
 ---
 
@@ -309,7 +310,7 @@ erDiagram
 
 ---
 
-## Frameworks & Full-Stack Architecture Matrix
+## Tech Stack & Modules
 
 | Layer | Frameworks, Libraries & Languages | Modules / Crates | Core Responsibility |
 | --- | --- | --- | --- |
@@ -329,9 +330,9 @@ erDiagram
 | **Phase 2 — Wear OS & Phone Stress Pipeline** | Galaxy Watch5 Pro PPG/temp streaming, 5-min monitoring & `Riwayat` history persistence | `wear`, `app`, `shared` | `:shared:test` (`45/45`), `:wear:testProductionDebugUnitTest`, Watch APK build | **VERIFIED** (Watch HIL soak `#7` external) |
 | **Phase 3 — Counseling, Psychometrics, AI+ & Widgets** | Offline Sherpa ASR + `openSMILE` prosody, 40+ psychometric scales, offline `AI+`, REBT/CBT & Stress Glance Widgets | `app`, JNI C++, Glance | `:app:testProductionDebugUnitTest` (`1,031/1,031`), POCO X7 Pro ADB install & capture | **VERIFIED** |
 | **Phase 4 — Encrypted Interchange (`.spba` v2 & TLS 1.3)** | Portable AES-256-GCM archives across all tables + pinned private-LAN pairing | Android sync + Rust `sd-archive` / `sd-link` | Archive round-trip, tamper detection & loopback/RFC1918 lockout tests | **VERIFIED** |
-| **Phase 5 — Desktop Backend-First Workstation** | 10 `#![forbid(unsafe_code)]` Rust crates, Pastel Bento UI, skin-temp warmup-median fix, multimodal `Verbatim+` arousal & `ParticipantSession` AI grounding | `desktop/crates/*`, Tauri `2.13`, React `19` | `verify_all.ps1`, `4/4` Playwright E2E + `R2-A11Y`, NSIS & portable EXE offline smoke | **VERIFIED** |
-| **Phase 6 — Android Anti-Slop UI/UX & Unified `v0.2.0`–`v0.2.1` Release** | One-screen `Beranda`/`Riwayat`/`Verbatim+`/`AI+`/`Profil` overhaul, P0 observable-only visual observation contract (`observable_only_v2`), WiX `.msi` + NSIS `.exe` + portable `.exe`, Release/Debug APKs & `SHA256SUMS-v0.2.1.txt` | Compose M3, WiX/NSIS, GitHub Actions | `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,038/1,038`), `verify_all.ps1` (`4/4` E2E), HTTP `200` on all 6 assets | **VERIFIED** |
-| **Phase 7 — Remaining External Hardware & Signing Gates** | Sustained Watch5 Pro HIL soak (`#7`), Wi-Fi failover soak (`#8`), external research weights & annotated NME dataset (`#9`), 600dp tablet TalkBack (`#10`), Windows EV Authenticode signing (`#11`) | Physical lab hardware & external PKI/weights | Tracked transparently in GitHub Issues `#7`–`#11` | **BLOCKED** (External hardware/signing) |
+| **Phase 5 — Desktop Backend-First Workstation** | 9 `#![forbid(unsafe_code)]` library crates + Tauri app crate, Pastel Bento UI, skin-temp warmup-median fix, multimodal `Verbatim+` arousal & `ParticipantSession` AI grounding | `desktop/crates/*`, Tauri `2.13`, React `19` | `verify_all.ps1`, `4/4` Playwright E2E + `R2-A11Y`, NSIS & portable EXE offline smoke | **VERIFIED** |
+| **Phase 6 — Android UI & `v0.2.0`–`v0.2.1` Releases** | One-screen `Beranda`/`Riwayat`/`Verbatim+`/`AI+`/`Profil` redesign, P0 observable-only visual observation contract (`observable_only_v2`), WiX `.msi` + NSIS `.exe` + portable `.exe`, Release/Debug APKs & `SHA256SUMS-v0.2.1.txt` | Compose M3, WiX/NSIS, GitHub Actions | `:shared:test` (`45/45`), `:app:testProductionDebugUnitTest` (`1,038/1,038`), `verify_all.ps1` (`4/4` E2E), HTTP `200` on all 7 public assets | **VERIFIED** |
+| **Phase 7 — Remaining External Hardware & Signing Gates** | Sustained Watch5 Pro HIL soak (`#7`), Wi-Fi failover soak (`#8`), external research weights & annotated NME dataset (`#9`), 600dp tablet TalkBack (`#10`), Windows EV Authenticode signing (`#11`) | Physical lab hardware & external PKI/weights | Tracked in GitHub Issues `#7`–`#11` | **BLOCKED** (External hardware/signing) |
 
 ---
 
